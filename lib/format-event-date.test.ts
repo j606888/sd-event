@@ -7,6 +7,7 @@ import {
   formatTierDeadline,
   formatTimestamp,
   getEventDateLabel,
+  getEventPeriodLines,
 } from "./format-event-date";
 
 /**
@@ -53,6 +54,12 @@ describe("English formatting", () => {
   it("getEventDateLabel keeps zh-TW as the default", () => {
     expect(getEventDateLabel(start, sameDayEnd)).toBe("4月3日 (五)");
     expect(getEventDateLabel(start, nextDays)).toBe("4/03 (五) ~ 4/05 (日)");
+  });
+
+  it("getEventPeriodLines pairs each day with its own time on multi-day events", () => {
+    expect(getEventPeriodLines(start, sameDayEnd)).toEqual(["4月3日 (五)", "16:00 ~ 21:30"]);
+    expect(getEventPeriodLines(start, nextDays)).toEqual(["4/03 (五) 16:00 ~", "4/05 (日) 21:30"]);
+    expect(getEventPeriodLines(start, nextDays, "en")).toEqual(["Fri, Apr 3, 16:00 –", "Sun, Apr 5, 21:30"]);
   });
 
   it("getEventDateLabel in English", () => {

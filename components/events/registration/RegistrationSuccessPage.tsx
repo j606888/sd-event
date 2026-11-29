@@ -7,9 +7,9 @@ import { useLocale, useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { SimpleIcon } from "@/components/ui/simple-icon";
 import { PublicLanguageBar } from "@/components/layout/PublicLanguageBar";
-import { getEventDateLabel, getEventTimeRange } from "@/lib/format-event-date";
+import { getEventPeriodLines } from "@/lib/format-event-date";
 import { ItemSchedule } from "./ItemSchedule";
-import { hasItemSchedule } from "@/lib/item-schedule";
+import { hasItemSchedule, scheduleReplacesEventInfo } from "@/lib/item-schedule";
 import { isRenderableImageSrc } from "@/lib/utils";
 import { siInstagram, siFacebook } from "simple-icons";
 import { PendingPaymentHeader } from "./headers/PendingPaymentHeader";
@@ -27,6 +27,8 @@ export function RegistrationSuccessPage({
 }: RegistrationSuccessPageProps) {
   const t = useTranslations("myRegistration.status");
   const locale = useLocale();
+  const periodLines = getEventPeriodLines(event.startAt, event.endAt, locale);
+  const replaces = scheduleReplacesEventInfo(event.scheduleItems ?? []);
   const participantsText = registration.participants
     .map((p) => p.name)
     .join(t("nameSeparator"));
@@ -62,24 +64,18 @@ export function RegistrationSuccessPage({
           <h2 className="text-xl font-bold text-gray-900">{event.title}</h2>
 
           <div className="space-y-3">
-            <div className="flex items-center gap-4">
-              <Clock className="w-6 h-6 text-gray-500 " />
-              <div>
-                <div className="text-gray-900 text-[15px]">
-                  {getEventDateLabel(event.startAt, event.endAt, locale)}
-                </div>
-                <div className="text-gray-900 text-[15px]">
-                  {getEventTimeRange(event.startAt, event.endAt)}
+            {/* 課表每一堂都有自己的時間（場地）時，活動本身的時間（場地）不適用，改看下方課表 */}
+            {!replaces.time && (
+              <div className="flex items-center gap-4">
+                <Clock className="w-6 h-6 text-gray-500 " />
+                <div>
+                  <div className="text-gray-900 text-[15px]">{periodLines[0]}</div>
+                  <div className="text-gray-900 text-[15px]">{periodLines[1]}</div>
                 </div>
               </div>
-            </div>
+            )}
 
-            {/* 每張票都有自己的場地時，活動場地不適用，改看下方「你的課程」 */}
-            {event.location &&
-              !(
-                (event.scheduleItems?.length ?? 0) > 0 &&
-                event.scheduleItems!.every((i) => i.location != null)
-              ) && (
+            {event.location && !replaces.location && (
               <div className="flex items-center gap-4">
                 <MapPin className="w-6 h-6 text-gray-500 " />
                 <div className="flex-1">
@@ -106,7 +102,11 @@ export function RegistrationSuccessPage({
             {hasItemSchedule(event.scheduleItems ?? []) && (
               <div className="space-y-2 rounded-lg border border-gray-100 p-3">
                 <div className="text-sm text-gray-500">{t("yourClasses")}</div>
-                <ItemSchedule items={event.scheduleItems ?? []} eventLocation={event.location} />
+                <ItemSchedule
+                  items={event.scheduleItems ?? []}
+                  eventLocation={event.location}
+                  highlightToday
+                />
               </div>
             )}
 

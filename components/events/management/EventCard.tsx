@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Clock, MapPin } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { getEventDateLabel, getEventTimeRange } from "@/lib/format-event-date";
+import { getEventPeriodLines } from "@/lib/format-event-date";
 import { stripMarkdown } from "@/lib/markdown";
 
 export type EventLocation = {
@@ -33,6 +33,7 @@ type EventCardProps = {
 export function EventCard({ event, registrationCount = 0 }: EventCardProps) {
   const t = useTranslations("events");
   const locale = useLocale();
+  const periodLines = getEventPeriodLines(event.startAt, event.endAt, locale);
   const getStatusBadge = () => {
     const now = new Date();
     const endDate = new Date(event.endAt);
@@ -101,10 +102,10 @@ export function EventCard({ event, registrationCount = 0 }: EventCardProps) {
           <Clock className="size-4 text-gray-400 mt-0.5 shrink-0" />
           <div className="flex-1 min-w-0">
             <p className="text-sm text-gray-900">
-              {getEventDateLabel(event.startAt, event.endAt, locale)}
+              {periodLines[0]}
             </p>
             <p className="text-sm text-gray-500">
-              {getEventTimeRange(event.startAt, event.endAt)}
+              {periodLines[1]}
             </p>
           </div>
         </div>

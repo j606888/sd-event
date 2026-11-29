@@ -1,12 +1,16 @@
 import { Resend } from "resend";
 import { createTranslator } from "next-intl";
 import {
+  formatEventDateShort,
   formatSessionDay,
   formatSessionTimeRange,
-  getEventDateLabel,
-  getEventTimeRange,
 } from "@/lib/format-event-date";
-import { buildItemSchedule, hasItemSchedule, type SchedulableItem } from "@/lib/item-schedule";
+import {
+  buildItemSchedule,
+  hasItemSchedule,
+  scheduleReplacesEventInfo,
+  type SchedulableItem,
+} from "@/lib/item-schedule";
 import type { Locale } from "@/lib/locale";
 import type { AssignableTeamRole } from "@/lib/team-roles";
 import zhTW from "@/messages/zh-TW";
@@ -105,6 +109,7 @@ export async function sendPaymentConfirmedEmail({
   eventEndAt,
   eventLocation,
   scheduleItems = [],
+  ticketNames = [],
 }: {
   to: string;
   registrationKey: string;
@@ -112,9 +117,11 @@ export async function sendPaymentConfirmedEmail({
   eventTitle?: string;
   eventStartAt?: string;
   eventEndAt?: string;
-  eventLocation?: { id?: number; name: string; googleMapUrl: string | null } | null;
-  /** 這筆報名買到的票各自的上課時間與場地；有設時多一段「你的課程」 */
+  eventLocation?: EmailEventLocation | null;
+  /** 這筆報名要顯示的課表（通票已展開成整個活動的課表）；有設時多一段「時間與地點」 */
   scheduleItems?: SchedulableItem[];
+  /** 買到的票名（不含附贈） */
+  ticketNames?: string[];
 }): Promise<{ ok: boolean; error?: string }> {
   if (!resend) {
     console.warn("RESEND_API_KEY not set, skipping payment confirmed email");
@@ -128,33 +135,39 @@ export async function sendPaymentConfirmedEmail({
     ? t("emails.paymentConfirmed.subject", { event: eventTitle })
     : t("emails.paymentConfirmed.subjectNoEvent");
 
-  // Format event time (uses same helpers as UI for consistent timezone)
+  // 課表每一堂都有自己的時間（場地）時，活動本身的時間（場地）不適用，只列課表。
+  // 跨日活動用「起日 起時 ~ 迄日 迄時」，不要寫成「起日 ~ 迄日 起時 ~ 迄時」（會被讀成每天都是那個時段）。
+  const replaces = scheduleReplacesEventInfo(scheduleItems);
   const eventTimeText =
-    eventStartAt && eventEndAt
-      ? `${getEventDateLabel(eventStartAt, eventEndAt, locale)} ${getEventTimeRange(eventStartAt, eventEndAt)}`
+    eventStartAt && eventEndAt && !replaces.time
+      ? formatEventDateShort(eventStartAt, eventEndAt, locale)
       : "";
-  const locationHtml = eventLocation
-    ? eventLocation.googleMapUrl
-      ? `<a href="${e(eventLocation.googleMapUrl)}">${e(eventLocation.name)}</a>`
-      : e(eventLocation.name)
-    : "";
+  const locationHtml =
+    eventLocation && !replaces.location
+      ? eventLocation.googleMapUrl
+        ? `<a href="${e(eventLocation.googleMapUrl)}">${e(eventLocation.name)}</a>`
+        : e(eventLocation.name)
+      : "";
 
   const scheduleHtml = renderScheduleHtml(scheduleItems, eventLocation ?? null, locale, t);
-  // 每張票都有自己的場地時，活動場地不適用，只列「你的課程」
-  const showEventLocation =
-    !!eventLocation &&
-    !(scheduleItems.length > 0 && scheduleItems.every((i) => i.location != null));
+  const ticketsHtml =
+    ticketNames.length > 0 && scheduleHtml
+      ? `<p><strong>${t("emails.paymentConfirmed.ticket", {
+          tickets: ticketNames.map(e).join(t("emails.paymentConfirmed.scheduleSeparator")),
+        })}</strong></p>`
+      : "";
 
   const html = `
     <p>${t("emails.greeting")}</p>
     <p>${t("emails.paymentConfirmed.body")}</p>
     <p>${t("emails.paymentConfirmed.voucherIntro")}</p>
     <p><a href="${entryVoucherUrl}" style="display: inline-block; padding: 12px 24px; background-color: #1E2F3D; color: white; text-decoration: none; border-radius: 6px; font-weight: bold;">${t("emails.paymentConfirmed.cta")}</a></p>
-    ${eventTimeText || eventLocation ? `
+    ${ticketsHtml}
+    ${eventTimeText || locationHtml ? `
     <p><strong>${t("emails.paymentConfirmed.infoTitle")}</strong></p>
     <ul>
       ${eventTimeText ? `<li>${t("emails.paymentConfirmed.time", { time: eventTimeText })}</li>` : ""}
-      ${showEventLocation ? `<li>${t("emails.paymentConfirmed.location", { location: locationHtml })}</li>` : ""}
+      ${locationHtml ? `<li>${t("emails.paymentConfirmed.location", { location: locationHtml })}</li>` : ""}
     </ul>
     ` : ""}
     ${scheduleHtml}
@@ -177,10 +190,20 @@ export async function sendPaymentConfirmedEmail({
   return { ok: true };
 }
 
-/** 確認信的「你的課程」：依日期分組，每天列各堂與場地（附地圖連結） */
+type EmailEventLocation = {
+  id?: number;
+  name: string;
+  address?: string | null;
+  googleMapUrl: string | null;
+};
+
+/**
+ * 確認信的「時間與地點」：一天一塊，每塊列場地（名稱、地址、地圖連結）與當天各堂的時間。
+ * 用 table + inline style，信箱軟體才會照著排。
+ */
 function renderScheduleHtml(
   items: SchedulableItem[],
-  eventLocation: { id?: number; name: string; googleMapUrl: string | null } | null,
+  eventLocation: EmailEventLocation | null,
   locale: Locale,
   t: ReturnType<typeof emailTranslator>
 ): string {
@@ -188,31 +211,52 @@ function renderScheduleHtml(
   const e = escapeHtml;
   const fallback =
     eventLocation && eventLocation.id != null
-      ? { id: eventLocation.id, name: eventLocation.name, address: null, googleMapUrl: eventLocation.googleMapUrl }
+      ? {
+          id: eventLocation.id,
+          name: eventLocation.name,
+          address: eventLocation.address ?? null,
+          googleMapUrl: eventLocation.googleMapUrl,
+        }
       : null;
-  const days = buildItemSchedule(items, fallback);
-  const rows = days
-    .flatMap((day) =>
-      day.venues.map((venue) => {
-        const dayLabel = day.startAt
-          ? formatSessionDay(day.startAt, locale)
-          : t("emails.paymentConfirmed.scheduleUndated");
-        const classes = venue.entries
-          .map((entry) =>
-            entry.startAt && entry.endAt
-              ? `${formatSessionTimeRange(entry.startAt, entry.endAt)} ${e(entry.name)}`
-              : e(entry.name)
-          )
-          .join(t("emails.paymentConfirmed.scheduleSeparator"));
-        const loc = venue.location;
-        const venueHtml = loc
-          ? `・${loc.googleMapUrl ? `<a href="${e(loc.googleMapUrl)}">${e(loc.name)}</a>` : e(loc.name)}`
-          : "";
-        return `<li><strong>${e(dayLabel)}</strong> ${classes}${venueHtml}</li>`;
-      })
-    )
+  const muted = "color: #6b7a86; font-size: 13px;";
+  const blocks = buildItemSchedule(items, fallback)
+    .map((day) => {
+      const dayLabel = day.startAt
+        ? formatSessionDay(day.startAt, locale)
+        : t("emails.paymentConfirmed.scheduleUndated");
+      const venues = day.venues
+        .map((venue, index) => {
+          const loc = venue.location;
+          const addressLine = loc
+            ? [
+                loc.address ? e(loc.address) : "",
+                loc.googleMapUrl
+                  ? `<a href="${e(loc.googleMapUrl)}" style="color: #245a6b;">${t("emails.paymentConfirmed.map")}</a>`
+                  : "",
+              ]
+                .filter(Boolean)
+                .join("&nbsp;&nbsp;")
+            : "";
+          const venueHtml = loc
+            ? `<div style="font-weight: bold;">${e(loc.name)}</div>${addressLine ? `<div style="${muted}">${addressLine}</div>` : ""}`
+            : "";
+          const rows = venue.entries
+            .map((entry) => {
+              const time =
+                entry.startAt && entry.endAt ? formatSessionTimeRange(entry.startAt, entry.endAt) : "";
+              const gift = entry.gift
+                ? ` <span style="${muted}">（${t("emails.paymentConfirmed.gift")}）</span>`
+                : "";
+              return `<tr><td style="padding: 2px 12px 2px 0; white-space: nowrap; vertical-align: top; color: #6b7a86;">${time}</td><td style="padding: 2px 0;">${e(entry.name)}${gift}</td></tr>`;
+            })
+            .join("");
+          return `<div style="${index > 0 ? "margin-top: 12px; padding-top: 12px; border-top: 1px solid #e3e9ed;" : ""}">${venueHtml}<table role="presentation" cellpadding="0" cellspacing="0" style="margin-top: 6px;">${rows}</table></div>`;
+        })
+        .join("");
+      return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width: 480px; margin: 0 0 12px; border: 1px solid #e3e9ed; border-radius: 8px; border-collapse: separate;"><tr><td style="padding: 8px 12px; background-color: #f4f7f9; border-radius: 8px 8px 0 0; font-weight: bold;">${e(dayLabel)}</td></tr><tr><td style="padding: 10px 12px;">${venues}</td></tr></table>`;
+    })
     .join("");
-  return `<p><strong>${t("emails.paymentConfirmed.scheduleTitle")}</strong></p><ul>${rows}</ul>`;
+  return `<p><strong>${t("emails.paymentConfirmed.scheduleTitle")}</strong></p>${blocks}`;
 }
 
 function escapeHtml(value: string): string {

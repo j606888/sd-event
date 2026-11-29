@@ -105,6 +105,31 @@ export function getEventTimeRange(startAt: string, endAt: string): string {
 }
 
 /**
+ * 活動時間的兩行顯示（Asia/Taipei）。
+ * 同一天：["4月3日 (五)", "16:00 ~ 21:30"]
+ * 跨日：["11/29 (日) 14:00 ~", "11/30 (一) 23:00"]
+ * 跨日時不能寫成「11/29 ~ 11/30」加「14:00 ~ 23:00」，那會被讀成每天都是 14:00 到 23:00。
+ */
+export function getEventPeriodLines(
+  startAt: string,
+  endAt: string,
+  locale: Locale = "zh-TW"
+): [string, string] {
+  const s = getDatePartsInTz(new Date(startAt));
+  const e = getDatePartsInTz(new Date(endAt));
+  if (s.year === e.year && s.month === e.month && s.day === e.day) {
+    return [getEventDateLabel(startAt, endAt, locale), getEventTimeRange(startAt, endAt)];
+  }
+  const day = (p: DateParts) =>
+    locale === "en" ? fmtDayEn(p) : `${p.month}/${pad2(p.day)} (${WEEKDAY[p.weekday]})`;
+  const sep = locale === "en" ? ", " : " ";
+  return [
+    `${day(s)}${sep}${formatClockTime(startAt)} ${locale === "en" ? "–" : "~"}`,
+    `${day(e)}${sep}${formatClockTime(endAt)}`,
+  ];
+}
+
+/**
  * Format a single ISO timestamp (e.g. createdAt) in Asia/Taipei timezone.
  * Output: 2024年01月03日 15:45｜Jan 3, 2024 15:45
  */

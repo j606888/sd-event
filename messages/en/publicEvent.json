@@ -141,6 +141,8 @@
   },
   "schedule": {
     "undated": "Other",
-    "map": "Map"
+    "map": "Map",
+    "today": "Today",
+    "gift": "Included"
   }
 }

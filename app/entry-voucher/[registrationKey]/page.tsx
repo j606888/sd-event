@@ -11,7 +11,7 @@ import { PublicLanguageBar } from "@/components/layout/PublicLanguageBar";
 import { getRegistrationByKey } from "@/lib/api/registration";
 import { formatEventDateShort } from "@/lib/format-event-date";
 import { ItemSchedule } from "@/components/events/registration/ItemSchedule";
-import { hasItemSchedule } from "@/lib/item-schedule";
+import { hasItemSchedule, scheduleReplacesEventInfo } from "@/lib/item-schedule";
 import type { EntryVoucherPageData } from "@/types/registration";
 
 function getRoleBadge(role: string) {
@@ -193,6 +193,9 @@ export default function EntryVoucherPage() {
     );
   }
 
+  // 課表每一堂都有自己的時間（場地）時，活動本身的時間（場地）不適用，改看下方課表
+  const replaces = scheduleReplacesEventInfo(data.event.scheduleItems ?? []);
+
   return (
     <div className="min-h-screen bg-paper p-4 sm:py-10">
       <PublicLanguageBar />
@@ -257,19 +260,16 @@ export default function EntryVoucherPage() {
 
           <div className="space-y-2 text-sm">
             {/* Time */}
-            <div className="flex items-start gap-3">
-              <Clock className="w-4 h-4 text-gray-500 mt-0.5 shrink-0" />
-              <span className="text-gray-900">
-                {formatEventDateShort(data.event.startAt, data.event.endAt, locale)}
-              </span>
-            </div>
+            {!replaces.time && (
+              <div className="flex items-start gap-3">
+                <Clock className="w-4 h-4 text-gray-500 mt-0.5 shrink-0" />
+                <span className="text-gray-900">
+                  {formatEventDateShort(data.event.startAt, data.event.endAt, locale)}
+                </span>
+              </div>
+            )}
 
-            {/* 每張票都有自己的場地時，活動場地不適用，改看下方「你的課程」 */}
-            {data.event.location &&
-              !(
-                (data.event.scheduleItems?.length ?? 0) > 0 &&
-                data.event.scheduleItems!.every((i) => i.location != null)
-              ) && (
+            {data.event.location && !replaces.location && (
               <div className="flex items-start gap-3">
                 <MapPin className="w-4 h-4 text-gray-500 mt-0.5 shrink-0" />
                 <div className="flex-1">
@@ -299,6 +299,7 @@ export default function EntryVoucherPage() {
                 <ItemSchedule
                   items={data.event.scheduleItems ?? []}
                   eventLocation={data.event.location}
+                  highlightToday
                 />
               </div>
             )}

@@ -3,7 +3,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { db } from "@/db";
 import { events, eventLocations, organizers } from "@/db/schema";
 import { eq } from "drizzle-orm";
-import { getEventDateLabel, getEventTimeRange } from "@/lib/format-event-date";
+import { formatEventDateShort } from "@/lib/format-event-date";
 import { PublicEventPageClient } from "@/app/e/[publicKey]/PublicEventPageClient";
 
 type Props = {
@@ -73,7 +73,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const title = `${event.title}`;
 
   // Build description with event period and location
-  const period = `${getEventDateLabel(event.startAt.toISOString(), event.endAt.toISOString(), locale)} ${getEventTimeRange(event.startAt.toISOString(), event.endAt.toISOString())}`;
+  const period = formatEventDateShort(event.startAt.toISOString(), event.endAt.toISOString(), locale);
   const location = event.location ? `${event.location.name}` : "";
 
   const description = [period, location].filter(Boolean).join(" | ");
