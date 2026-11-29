@@ -50,7 +50,7 @@
     "reportAgain": "重新回報",
     "reportPayment": "回報付款",
     "organizer": "主辦單位",
-    "yourClasses": "你的課程"
+    "yourClasses": "時間與地點"
   },
   "reportPayment": {
     "title": "回報付款資訊",
@@ -86,6 +86,6 @@
     "directions": "導航 >",
     "ticket": "選擇方案",
     "amountDue": "應付金額",
-    "yourClasses": "你的課程"
+    "yourClasses": "時間與地點"
   }
 }

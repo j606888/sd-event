@@ -23,9 +23,12 @@
     "time": "Time: {time}",
     "location": "Venue: {location}",
     "contact": "If you have any questions, just reply to this email.",
-    "scheduleTitle": "Your classes:",
+    "scheduleTitle": "When and where:",
     "scheduleUndated": "Other",
-    "scheduleSeparator": ", "
+    "scheduleSeparator": ", ",
+    "ticket": "Your ticket: {tickets}",
+    "map": "Map",
+    "gift": "included with your ticket"
   },
   "refunded": {
     "subject": "[Refunded] Your registration for {event} has been refunded",

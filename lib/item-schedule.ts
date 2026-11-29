@@ -20,9 +20,17 @@ export type SchedulableItem = {
   startAt?: string | Date | null;
   endAt?: string | Date | null;
   location?: ScheduleLocation | null;
+  /** 組合價附贈的票（顯示「票券附贈」標記） */
+  gift?: boolean;
 };
 
-export type ScheduleEntry = { id: number; name: string; startAt: string | null; endAt: string | null };
+export type ScheduleEntry = {
+  id: number;
+  name: string;
+  startAt: string | null;
+  endAt: string | null;
+  gift: boolean;
+};
 
 export type ScheduleVenue = { location: ScheduleLocation | null; entries: ScheduleEntry[] };
 
@@ -71,6 +79,7 @@ export function buildItemSchedule(
       startAt: toIso(i.startAt),
       endAt: toIso(i.endAt),
       location: i.location ?? eventLocation,
+      gift: i.gift === true,
     }))
     .sort((a, b) => {
       if (a.startAt == null || b.startAt == null) return a.startAt == null ? (b.startAt == null ? 0 : 1) : -1;
@@ -91,9 +100,73 @@ export function buildItemSchedule(
       venue = { location: entry.location, entries: [] };
       day.venues.push(venue);
     }
-    venue.entries.push({ id: entry.id, name: entry.name, startAt: entry.startAt, endAt: entry.endAt });
+    venue.entries.push({
+      id: entry.id,
+      name: entry.name,
+      startAt: entry.startAt,
+      endAt: entry.endAt,
+      gift: entry.gift,
+    });
   }
   return days;
+}
+
+const hasOwnSchedule = (i: SchedulableItem) => i.startAt != null || i.location != null;
+
+/**
+ * 一筆報名實際要顯示的課表。
+ *
+ * 單堂票各自有時間場地，照買到的列就好。但 Full Pass 這類通票本身沒設時間場地，
+ * 系統也不知道它含哪幾堂；若只照買到的票顯示，憑證和確認信會退回活動本身的場地，
+ * 在多場地活動就是錯的（例如第一天在台南卻寫高雄）。
+ * 所以只要買到的票裡有一張沒設時間場地，而活動其他票有設，就列出整個活動的課表。
+ *
+ * eventItems 傳活動所有未隱藏的票。
+ */
+export function resolveRegistrationSchedule(
+  purchased: SchedulableItem[],
+  eventItems: SchedulableItem[]
+): SchedulableItem[] {
+  if (purchased.length === 0 || purchased.every(hasOwnSchedule)) return purchased;
+  if (!hasItemSchedule(eventItems)) return purchased;
+  const own = purchased.filter(hasOwnSchedule);
+  const seen = new Set(own.map((i) => i.id));
+  return [...own, ...eventItems.filter((i) => hasOwnSchedule(i) && !seen.has(i.id))];
+}
+
+/**
+ * 課表是否已經取代活動本身的時間／場地。
+ * 每一堂都有自己的時間（場地）時，再列活動的時間（場地）只會誤導，改看課表。
+ */
+export function scheduleReplacesEventInfo(items: SchedulableItem[]): { time: boolean; location: boolean } {
+  return {
+    time: items.length > 0 && items.every((i) => i.startAt != null),
+    location: items.length > 0 && items.every((i) => i.location != null),
+  };
+}
+
+/**
+ * 憑證用的排序：今天排最前面，接著是之後的日子，過去的排最後（畫面上變淡）。
+ * todayKey 是台北的 "YYYY-MM-DD"；沒設日期的那組維持在最後。
+ */
+export function orderDaysForToday(
+  days: ScheduleDay[],
+  todayKey: string
+): (ScheduleDay & { when: "today" | "upcoming" | "past" | "undated" })[] {
+  const rank = { today: 0, upcoming: 1, undated: 2, past: 3 } as const;
+  return days
+    .map((d) => ({
+      ...d,
+      when:
+        d.dayKey == null
+          ? ("undated" as const)
+          : d.dayKey === todayKey
+            ? ("today" as const)
+            : d.dayKey > todayKey
+              ? ("upcoming" as const)
+              : ("past" as const),
+    }))
+    .sort((a, b) => rank[a.when] - rank[b.when]);
 }
 
 export type ItemScheduleInput = {

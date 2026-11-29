@@ -6,7 +6,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { SimpleIcon } from "@/components/ui/simple-icon";
 import { Markdown } from "@/components/ui/markdown";
-import { getEventDateLabel, getEventTimeRange, formatTierDeadline } from "@/lib/format-event-date";
+import { getEventPeriodLines, formatTierDeadline } from "@/lib/format-event-date";
 import { TicketPriceLine, useSaleStatusLabel } from "../TicketPriceLine";
 import { isItemOnSale } from "@/lib/pricing";
 import { isComboGroup } from "@/lib/combo-pricing";
@@ -37,6 +37,7 @@ export function EventDetailsStep({
 }: EventDetailsStepProps) {
   const t = useTranslations("publicEvent.details");
   const locale = useLocale();
+  const periodLines = getEventPeriodLines(event.startAt, event.endAt, locale);
   const saleStatusLabel = useSaleStatusLabel();
   // 按鈕隨時可按：沒勾同意就提示並捲到勾選框，而不是讓按鈕按不下去
   const { containerRef, showErrors, reveal } = useRevealErrors();
@@ -118,10 +119,10 @@ export function EventDetailsStep({
               <Clock className="w-6 h-6 text-gray-500 shrink-0" />
               <div className="flex flex-col">
                 <span className="text-gray-900 text-[15px]">
-                  {getEventDateLabel(event.startAt, event.endAt, locale)}
+                  {periodLines[0]}
                 </span>
                 <span className="text-gray-900 text-[15px]">
-                  {getEventTimeRange(event.startAt, event.endAt)}
+                  {periodLines[1]}
                 </span>
               </div>
             </div>

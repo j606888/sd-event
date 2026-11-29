@@ -74,6 +74,47 @@ describe("registrant emails follow the registration's locale", () => {
     expect(sent[1].html).toContain("地點：Studio &amp; Bar");
   });
 
+  it("lists each day with its own venue instead of the event-level time and venue", async () => {
+    const tainan = { id: 18, name: "Baila’more Studio", address: "臺南市中西區民族路二段45號2樓", googleMapUrl: "https://maps.example/tn" };
+    const kaohsiung = { id: 17, name: "Social Hub", address: "高雄市三民區大昌二路67號", googleMapUrl: null };
+    await sendPaymentConfirmedEmail({
+      to: "a@example.com",
+      registrationKey: "key1",
+      locale: "zh-TW",
+      eventTitle: "Salsa Workshop",
+      eventStartAt: "2026-11-29T06:00:00.000Z",
+      eventEndAt: "2026-11-30T15:00:00.000Z",
+      eventLocation: kaohsiung,
+      ticketNames: ["Full Pass"],
+      scheduleItems: [
+        { id: 79, name: "Son Intensive", startAt: "2026-11-29T06:00:00.000Z", endAt: "2026-11-29T08:00:00.000Z", location: tainan },
+        { id: 82, name: "Mini Social", startAt: "2026-11-30T13:30:00.000Z", endAt: "2026-11-30T15:00:00.000Z", location: kaohsiung, gift: true },
+      ],
+    });
+    const html = sent[0].html;
+    expect(html).toContain("你的票券：Full Pass");
+    expect(html).toContain("11/29（日）");
+    expect(html).toContain("Baila’more Studio");
+    expect(html).toContain("臺南市中西區民族路二段45號2樓");
+    expect(html).toContain("14:00–16:00");
+    expect(html).toContain("（票券附贈）");
+    expect(html.indexOf("Baila’more Studio")).toBeLessThan(html.indexOf("Social Hub"));
+    expect(html).not.toContain("活動資訊：");
+    expect(html).not.toContain("時間：");
+  });
+
+  it("writes a multi-day event time as start day and time to end day and time", async () => {
+    await sendPaymentConfirmedEmail({
+      to: "a@example.com",
+      registrationKey: "key1",
+      locale: "zh-TW",
+      eventStartAt: "2026-11-29T06:00:00.000Z",
+      eventEndAt: "2026-11-30T15:00:00.000Z",
+      eventLocation: { name: "Social Hub", googleMapUrl: null },
+    });
+    expect(sent[0].html).toContain("時間：11月29日 (日) 14:00 ~ 11月30日 (一) 23:00");
+  });
+
   it("bolds the refunded amount", async () => {
     await sendRefundedEmail({
       to: "a@example.com",

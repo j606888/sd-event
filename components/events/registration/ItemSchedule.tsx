@@ -1,8 +1,15 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { formatSessionDay, formatSessionTimeRange } from "@/lib/format-event-date";
-import { buildItemSchedule, type SchedulableItem, type ScheduleLocation } from "@/lib/item-schedule";
+import { formatSessionDay, formatSessionTimeRange, taipeiDateInput } from "@/lib/format-event-date";
+import {
+  buildItemSchedule,
+  orderDaysForToday,
+  type SchedulableItem,
+  type ScheduleDay,
+  type ScheduleLocation,
+} from "@/lib/item-schedule";
 import type { Locale } from "@/lib/locale";
 
 /** 票券名稱下方的一行「11/29（日）14:00–15:30・台南 ○○教室」；沒設時間也沒設場地就不顯示 */
@@ -28,6 +35,8 @@ export function ItemSessionLine({
   return <div className={className}>{parts.join("・")}</div>;
 }
 
+const subscribeNever = () => () => {};
+
 /**
  * 課程時間與地點：依日期分組，每天列出各堂課與場地（附地圖連結）。
  * 方案介紹列全部票券；入場憑證、報名成功頁只列這筆報名買到的票。
@@ -35,21 +44,41 @@ export function ItemSessionLine({
 export function ItemSchedule({
   items,
   eventLocation,
+  highlightToday = false,
 }: {
   items: SchedulableItem[];
   eventLocation: ScheduleLocation | null;
+  /** 憑證、報名成功頁用：今天排最前面並框起來，過去的日子排最後並變淡 */
+  highlightToday?: boolean;
 }) {
   const t = useTranslations("publicEvent.schedule");
   const locale = useLocale() as Locale;
-  const days = buildItemSchedule(items, eventLocation);
-  if (days.length === 0) return null;
+  // 「今天」只在瀏覽器算（server 端為 null），避免跨日時 hydration 不一致
+  const todayKey = useSyncExternalStore(
+    subscribeNever,
+    () => taipeiDateInput(new Date().toISOString()),
+    () => null
+  );
+
+  const built = buildItemSchedule(items, eventLocation);
+  if (built.length === 0) return null;
+  const days: (ScheduleDay & { when?: string })[] =
+    highlightToday && todayKey ? orderDaysForToday(built, todayKey) : built;
 
   return (
     <div className="divide-y divide-gray-100">
       {days.map((day) => (
-        <div key={day.dayKey ?? "undated"} className="space-y-2 py-3 first:pt-0 last:pb-0">
-          <h3 className="text-sm font-semibold text-brand-strong">
+        <div
+          key={day.dayKey ?? "undated"}
+          className={`space-y-2 py-3 first:pt-0 last:pb-0 ${day.when === "past" ? "opacity-50" : ""}`}
+        >
+          <h3 className="flex items-center gap-2 text-sm font-semibold text-brand-strong">
             {day.startAt ? formatSessionDay(day.startAt, locale) : t("undated")}
+            {day.when === "today" && (
+              <span className="rounded-full bg-brand-strong px-2 py-0.5 text-xs font-medium text-white">
+                {t("today")}
+              </span>
+            )}
           </h3>
           {day.venues.map((venue) => (
             <div key={venue.location?.id ?? "none"} className="space-y-1.5">
@@ -61,12 +90,23 @@ export function ItemSchedule({
                         {formatSessionTimeRange(entry.startAt, entry.endAt)}
                       </span>
                     )}
-                    <span className="min-w-0">{entry.name}</span>
+                    <span className="min-w-0">
+                      {entry.name}
+                      {entry.gift && (
+                        <span className="ml-2 whitespace-nowrap rounded-full border border-brand-strong/40 px-1.5 text-xs text-brand-strong">
+                          {t("gift")}
+                        </span>
+                      )}
+                    </span>
                   </li>
                 ))}
               </ul>
               {venue.location && (
-                <div className="flex items-center justify-between gap-3 rounded-lg bg-gray-50 px-3 py-2 text-sm">
+                <div
+                  className={`flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm ${
+                    day.when === "today" ? "bg-brand-soft ring-1 ring-brand-strong/40" : "bg-gray-50"
+                  }`}
+                >
                   <div className="min-w-0">
                     <div className="text-gray-900">{venue.location.name}</div>
                     {venue.location.address && (

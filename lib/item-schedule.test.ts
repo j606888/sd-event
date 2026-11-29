@@ -3,7 +3,10 @@ import {
   buildItemSchedule,
   distinctVenues,
   hasItemSchedule,
+  orderDaysForToday,
   parseItemScheduleInput,
+  resolveRegistrationSchedule,
+  scheduleReplacesEventInfo,
 } from "./item-schedule";
 
 const tainan = { id: 1, name: "台南教室", address: null, googleMapUrl: null };
@@ -69,5 +72,42 @@ describe("parseItemScheduleInput", () => {
       parseItemScheduleInput({ startAt: "2026-11-29T07:00:00.000Z", endAt: "2026-11-29T06:00:00.000Z" }, allowed)
     ).toEqual({ error: "scheduleEndBeforeStart" });
     expect(parseItemScheduleInput({ locationId: 99 }, allowed)).toEqual({ error: "locationInvalid" });
+  });
+});
+
+describe("resolveRegistrationSchedule", () => {
+  const fullPass = { id: 10, name: "Full Pass" };
+  const eventItems = [fullPass, ...items.slice(0, 3)];
+
+  it("expands a pass with no time or venue into the whole event schedule", () => {
+    const resolved = resolveRegistrationSchedule([fullPass], eventItems);
+    expect(resolved.map((i) => i.id)).toEqual([3, 1, 2]);
+    expect(scheduleReplacesEventInfo(resolved)).toEqual({ time: true, location: true });
+  });
+
+  it("keeps single-class registrations to what was bought, gift flag included", () => {
+    const bought = [items[1], { ...items[0], gift: true }];
+    const resolved = resolveRegistrationSchedule(bought, eventItems);
+    expect(resolved).toBe(bought);
+    const days = buildItemSchedule(resolved, eventLoc);
+    expect(days[1].venues[0].entries[0].gift).toBe(true);
+    expect(days[0].venues[0].entries[0].gift).toBe(false);
+  });
+
+  it("leaves events without any ticket schedule alone", () => {
+    const bought = [fullPass];
+    expect(resolveRegistrationSchedule(bought, [fullPass, { id: 11, name: "Party" }])).toBe(bought);
+    expect(scheduleReplacesEventInfo(bought)).toEqual({ time: false, location: false });
+  });
+});
+
+describe("orderDaysForToday", () => {
+  it("puts today first, then upcoming days, then past days", () => {
+    const days = buildItemSchedule(items, eventLoc);
+    expect(orderDaysForToday(days, "2026-11-30").map((d) => [d.dayKey, d.when])).toEqual([
+      ["2026-11-30", "today"],
+      ["2026-11-29", "past"],
+    ]);
+    expect(orderDaysForToday(days, "2026-11-28").map((d) => d.when)).toEqual(["upcoming", "upcoming"]);
   });
 });

@@ -50,7 +50,7 @@
     "reportAgain": "Report again",
     "reportPayment": "Report payment",
     "organizer": "Organizer",
-    "yourClasses": "Your classes"
+    "yourClasses": "When and where"
   },
   "reportPayment": {
     "title": "Report payment",
@@ -86,6 +86,6 @@
     "directions": "Directions >",
     "ticket": "Ticket",
     "amountDue": "Amount due",
-    "yourClasses": "Your classes"
+    "yourClasses": "When and where"
   }
 }

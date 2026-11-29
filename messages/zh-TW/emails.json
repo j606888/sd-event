@@ -23,9 +23,12 @@
     "time": "時間：{time}",
     "location": "地點：{location}",
     "contact": "如果有任何問題，歡迎直接回覆此郵件與我們聯繫。",
-    "scheduleTitle": "你的課程：",
+    "scheduleTitle": "時間與地點：",
     "scheduleUndated": "其他",
-    "scheduleSeparator": "、"
+    "scheduleSeparator": "、",
+    "ticket": "你的票券：{tickets}",
+    "map": "地圖",
+    "gift": "票券附贈"
   },
   "refunded": {
     "subject": "[已退款] 活動報名已退款：{event}",

@@ -1,13 +1,7 @@
 import { db } from "@/db";
-import {
-  eventLocations,
-  eventPurchaseItems,
-  eventRegistrationPurchaseItems,
-  eventRegistrations,
-} from "@/db/schema";
-import { asc, eq } from "drizzle-orm";
-import type { SchedulableItem } from "@/lib/item-schedule";
-import { loadLocationsById } from "@/lib/item-schedule-data";
+import { eventLocations, eventRegistrations } from "@/db/schema";
+import { eq } from "drizzle-orm";
+import { loadRegistrationSchedule } from "@/lib/item-schedule-data";
 import { sendPaymentConfirmedEmail } from "@/lib/email";
 import { asLocale } from "@/lib/locale";
 
@@ -24,7 +18,7 @@ export type ConfirmationEmailContext = {
   title?: string;
   startAt?: string;
   endAt?: string;
-  location: { id: number; name: string; googleMapUrl: string | null } | null;
+  location: { id: number; name: string; address: string | null; googleMapUrl: string | null } | null;
 };
 
 /**
@@ -41,13 +35,19 @@ export async function loadConfirmationEmailContext(
       .select({
         id: eventLocations.id,
         name: eventLocations.name,
+        address: eventLocations.address,
         googleMapUrl: eventLocations.googleMapUrl,
       })
       .from(eventLocations)
       .where(eq(eventLocations.id, event.locationId))
       .limit(1);
     if (loc) {
-      location = { id: loc.id, name: loc.name, googleMapUrl: loc.googleMapUrl ?? null };
+      location = {
+        id: loc.id,
+        name: loc.name,
+        address: loc.address ?? null,
+        googleMapUrl: loc.googleMapUrl ?? null,
+      };
     }
   }
 
@@ -59,29 +59,19 @@ export async function loadConfirmationEmailContext(
   };
 }
 
-/** 這筆報名買到的票各自的上課時間與場地（確認信「你的課程」用） */
-async function loadRegistrationSchedule(registrationKey: string): Promise<SchedulableItem[]> {
-  const rows = await db
+/** 這筆報名要顯示的課表與票名（確認信用） */
+async function loadScheduleByKey(registrationKey: string) {
+  const [registration] = await db
     .select({
-      id: eventPurchaseItems.id,
-      name: eventPurchaseItems.name,
-      startAt: eventPurchaseItems.startAt,
-      endAt: eventPurchaseItems.endAt,
-      locationId: eventPurchaseItems.locationId,
+      id: eventRegistrations.id,
+      eventId: eventRegistrations.eventId,
+      purchaseItemId: eventRegistrations.purchaseItemId,
     })
-    .from(eventRegistrationPurchaseItems)
-    .innerJoin(eventRegistrations, eq(eventRegistrationPurchaseItems.registrationId, eventRegistrations.id))
-    .innerJoin(eventPurchaseItems, eq(eventRegistrationPurchaseItems.purchaseItemId, eventPurchaseItems.id))
+    .from(eventRegistrations)
     .where(eq(eventRegistrations.registrationKey, registrationKey))
-    .orderBy(asc(eventRegistrationPurchaseItems.id));
-  const locations = await loadLocationsById(rows.map((r) => r.locationId));
-  return rows.map((r) => ({
-    id: r.id,
-    name: r.name,
-    startAt: r.startAt,
-    endAt: r.endAt,
-    location: r.locationId != null ? locations.get(r.locationId) ?? null : null,
-  }));
+    .limit(1);
+  if (!registration) return { items: [], ticketNames: [] };
+  return loadRegistrationSchedule(registration);
 }
 
 /**
@@ -95,6 +85,7 @@ export async function sendConfirmationEmail(
   locale: string | null
 ): Promise<{ ok: boolean; error?: string }> {
   try {
+    const schedule = await loadScheduleByKey(registrationKey);
     return await sendPaymentConfirmedEmail({
       to,
       registrationKey,
@@ -103,7 +94,8 @@ export async function sendConfirmationEmail(
       eventStartAt: ctx.startAt,
       eventEndAt: ctx.endAt,
       eventLocation: ctx.location,
-      scheduleItems: await loadRegistrationSchedule(registrationKey),
+      scheduleItems: schedule.items,
+      ticketNames: schedule.ticketNames,
     });
   } catch (e) {
     const error = e instanceof Error ? e.message : "寄信失敗";
