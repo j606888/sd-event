@@ -53,6 +53,22 @@ export const adminImpersonations = pgTable("admin_impersonations", {
   index("idx_admin_impersonations_admin").on(t.adminUserId),
 ]);
 
+// ============ Password Reset Tokens (忘記密碼的重設連結) ============
+export const passwordResetTokens = pgTable("password_reset_tokens", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  /** 只存 SHA-256 雜湊；信裡的原始 token 不落地，DB 外洩也拿不到可用的連結 */
+  tokenHash: text("token_hash").notNull().unique(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  /** 用過就填上，同一個連結不能改第二次密碼 */
+  usedAt: timestamp("used_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [
+  index("idx_password_reset_tokens_user").on(t.userId),
+]);
+
 // ============ Teams ============
 export const teams = pgTable("teams", {
   id: serial("id").primaryKey(),

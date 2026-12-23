@@ -12,6 +12,7 @@ import {
   type SchedulableItem,
 } from "@/lib/item-schedule";
 import type { Locale } from "@/lib/locale";
+import { RESET_TOKEN_TTL_MINUTES } from "@/lib/password-reset-rules";
 import type { AssignableTeamRole } from "@/lib/team-roles";
 import zhTW from "@/messages/zh-TW";
 import en from "@/messages/en";
@@ -503,6 +504,47 @@ export async function sendTeamMemberAddedEmail(
 
   if (error) {
     console.error("Resend sendTeamMemberAddedEmail error:", error);
+    return { ok: false, error: String(error.message) };
+  }
+  return { ok: true };
+}
+
+/**
+ * 忘記密碼：寄出設定新密碼的連結。
+ *
+ * token 放在網址的 # 後面，瀏覽器不會把它送給伺服器，所以不會出現在存取紀錄、
+ * Referer 或流量分析裡；頁面用 JS 讀出來再 POST 給 API。
+ */
+export async function sendPasswordResetEmail(
+  to: string,
+  token: string,
+  locale: Locale
+): Promise<{ ok: boolean; error?: string }> {
+  const url = `${siteUrl}/reset-password#${token}`;
+
+  if (!resend) {
+    console.warn("RESEND_API_KEY not set, skipping password reset email");
+    // 本機沒設寄信金鑰時把連結印出來，才有辦法走完整個流程
+    if (process.env.NODE_ENV !== "production") console.info(`[dev] password reset link: ${url}`);
+    return { ok: false, error: "Email not configured" };
+  }
+
+  const t = emailTranslator(locale);
+  const subject = t("emails.passwordReset.subject");
+
+  const html = `
+    <p>${t("emails.greeting")}</p>
+    <p>${t("emails.passwordReset.body")}</p>
+    <p><a href="${url}" style="display: inline-block; padding: 12px 24px; background-color: #1E2F3D; color: white; text-decoration: none; border-radius: 6px; font-weight: bold;">${t("emails.passwordReset.cta")}</a></p>
+    <p>${t("emails.passwordReset.expires", { minutes: RESET_TOKEN_TTL_MINUTES })}</p>
+    <hr style="border: none; border-top: 1px solid #e0e0e0; margin: 20px 0;" />
+    <p style="color: #666; font-size: 12px;">${t("emails.passwordReset.footer")}</p>
+  `;
+
+  const { error } = await resend.emails.send({ from, to: [to], subject, html });
+
+  if (error) {
+    console.error("Resend sendPasswordResetEmail error:", error);
     return { ok: false, error: String(error.message) };
   }
   return { ok: true };

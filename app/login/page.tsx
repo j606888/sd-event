@@ -36,6 +36,8 @@ const LoginForm = () => {
   );
   // 被 session 過期踢出來的人會帶著 ?expired=1 回到這裡
   const expired = searchParams.get("expired") === "1";
+  // 剛用信裡的連結改完密碼的人會帶著 ?reset=1 過來
+  const resetDone = searchParams.get("reset") === "1";
   // ?next= 是原本想去的那一頁。一定要過 safeNextPath —— 這個值來自網址列，
   // 直接拿去導向就是一個 open redirect。
   const next = safeNextPath(searchParams.get("next"));
@@ -81,6 +83,11 @@ const LoginForm = () => {
             {t("login.expired")}
           </p>
         )}
+        {resetDone && (
+          <p className="w-full rounded-lg bg-emerald-50 px-3 py-2 text-center text-sm text-emerald-800">
+            {t("login.resetDone")}
+          </p>
+        )}
         <div className="flex flex-col gap-3 w-full">
           <div className="flex flex-col gap-2">
             <label className="text-sm font-medium">{t("emailLabel")}</label>
@@ -88,7 +95,12 @@ const LoginForm = () => {
             {errors.email && <p className="text-sm text-red-500">{errors.email.message}</p>}
           </div>
           <div className="flex flex-col gap-2">
-            <label className="text-sm font-medium">{t("passwordLabel")}</label>
+            <div className="flex items-center justify-between">
+              <label className="text-sm font-medium">{t("passwordLabel")}</label>
+              <Link href="/forgot-password" className="text-sm text-brand-strong font-medium underline">
+                {t("forgotPasswordLink")}
+              </Link>
+            </div>
             <Input {...register("password")} type="password" placeholder={t("passwordPlaceholder")} />
             {errors.password && <p className="text-sm text-red-500">{errors.password.message}</p>}
           </div>

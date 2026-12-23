@@ -74,5 +74,12 @@
     "body": "{inviter} 已把你加入 SD Event 上的團隊「<strong>{team}</strong>」。",
     "cta": "登入查看團隊活動",
     "switchTeam": "登入後可在左上角切換到這個團隊。"
+  },
+  "passwordReset": {
+    "subject": "[SD Event] 設定新密碼",
+    "body": "我們收到重設 SD Event 密碼的申請。點下面的按鈕設定新密碼：",
+    "cta": "設定新密碼",
+    "expires": "連結 {minutes} 分鐘內有效，而且只能用一次。",
+    "footer": "— SD Event｜如果不是你本人申請的，忽略這封信即可，密碼不會改變。"
   }
 }
