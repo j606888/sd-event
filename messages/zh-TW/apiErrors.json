@@ -24,7 +24,10 @@
     "wrongPassword": "密碼錯誤",
     "invalidRegisterInput": "請提供有效的 name、email（格式正確）與 password（至少 6 字）",
     "emailTaken": "此信箱已被註冊",
-    "registerFailed": "註冊失敗"
+    "registerFailed": "註冊失敗",
+    "invalidEmail": "請提供有效的信箱",
+    "invalidNewPassword": "密碼至少要 {min} 個字",
+    "resetLinkInvalid": "重設連結已失效或已經用過，請重新申請"
   },
   "admin": {
     "cannotImpersonateSelf": "無法模擬自己",

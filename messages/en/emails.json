@@ -74,5 +74,12 @@
     "body": "{inviter} added you to the team “<strong>{team}</strong>” on SD Event.",
     "cta": "Log in to see the team's events",
     "switchTeam": "After logging in, switch to this team from the top-left corner."
+  },
+  "passwordReset": {
+    "subject": "[SD Event] Set a new password",
+    "body": "We received a request to reset your SD Event password. Use the button below to set a new one:",
+    "cta": "Set a new password",
+    "expires": "The link works for {minutes} minutes and can only be used once.",
+    "footer": "— SD Event | If you didn't request this, you can ignore this email. Your password won't change."
   }
 }

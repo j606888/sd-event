@@ -27,6 +27,7 @@ vi.mock("resend", () => ({
 
 const {
   sendNewRegistrationNotificationEmail,
+  sendPasswordResetEmail,
   sendPaymentConfirmedEmail,
   sendRefundedEmail,
   sendRegistrationSuccessEmail,
@@ -173,5 +174,21 @@ describe("team emails follow each recipient's locale", () => {
     );
     expect(sent[0].subject).toBe("[Team invite] A team admin invited you to join “Salsa Crew”");
     expect(sent[0].html).toContain("Role: <strong>Check-in staff</strong>");
+  });
+});
+
+describe("password reset email", () => {
+  it("puts the token after # so it never reaches server logs", async () => {
+    await sendPasswordResetEmail("a@example.com", "tok_en-123", "zh-TW");
+    expect(sent[0].to).toEqual(["a@example.com"]);
+    expect(sent[0].subject).toBe("[SD Event] 設定新密碼");
+    expect(sent[0].html).toContain('/reset-password#tok_en-123"');
+    expect(sent[0].html).toContain("連結 60 分鐘內有效");
+  });
+
+  it("is written in English for English users", async () => {
+    await sendPasswordResetEmail("a@example.com", "tok", "en");
+    expect(sent[0].subject).toBe("[SD Event] Set a new password");
+    expect(sent[0].html).not.toMatch(/[一-鿿]/);
   });
 });

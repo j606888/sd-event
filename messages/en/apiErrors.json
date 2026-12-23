@@ -24,7 +24,10 @@
     "wrongPassword": "Incorrect password",
     "invalidRegisterInput": "Please provide a valid name, email, and password (at least 6 characters)",
     "emailTaken": "This email is already in use",
-    "registerFailed": "Couldn't sign up"
+    "registerFailed": "Couldn't sign up",
+    "invalidEmail": "Please provide a valid email",
+    "invalidNewPassword": "Password must be at least {min} characters",
+    "resetLinkInvalid": "This reset link has expired or was already used. Please request a new one."
   },
   "admin": {
     "cannotImpersonateSelf": "You can't view as yourself",

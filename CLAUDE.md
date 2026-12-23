@@ -79,6 +79,7 @@ Local `DATABASE_URL` (already set in `.env`): `postgresql://postgres:password@lo
 | `app/report-payment/[registrationKey]/` | Payment upload page for attendees |
 | `app/registration-success/[registrationKey]/` | Post-registration confirmation |
 | `app/teams/` | Team management |
+| `app/forgot-password/`, `app/reset-password/` | Self-service password reset (no auth required) |
 | `app/api/` | REST API routes |
 
 ### Authentication
@@ -89,6 +90,8 @@ Custom JWT auth using `jose` + `bcryptjs`. Session stored in an `httpOnly` cooki
 - `lib/api-auth.ts` — `requireAuth()` and `requireTeamMember()` guards used in API routes
 
 All API routes that require authentication call `requireAuth()` first, then `requireTeamMember()` to enforce team-scoped access.
+
+**Password reset** — `POST /api/auth/forgot-password` emails a one-time link (`/reset-password#<token>`, valid 60 min, rules in `lib/password-reset-rules.ts`); `POST /api/auth/reset-password` consumes it. Only the SHA-256 hash is stored (`password_reset_tokens`). The token sits in the URL fragment so it never reaches server logs, and `components/analytics/Analytics.tsx` strips fragments before pageviews are sent. The forgot endpoint always answers `{ ok: true }` so it can't be used to probe which emails have accounts. Locally (no `RESEND_API_KEY`) the link is printed to the dev server log.
 
 ### Database
 
