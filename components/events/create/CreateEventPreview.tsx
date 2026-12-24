@@ -3,8 +3,9 @@
 import { CalendarDays, MapPin } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { money } from "@/components/events/management/tickets/wizard/plan-view";
-import { CREATE_STEPS, type CreateStep } from "@/lib/create-event";
+import { stageOf, type CreateStep, type DetailStep } from "@/lib/create-event";
 import type { Locale } from "@/lib/locale";
+import { isShapeAnswered } from "@/lib/ticket-plan";
 import { cn, isRenderableImageSrc } from "@/lib/utils";
 import type { UseCreateEventReturn } from "@/hooks/use-create-event";
 import { planTicketSummary, shortWhen } from "./CreateEventSteps";
@@ -33,14 +34,17 @@ function Bar({ className }: { className: string }) {
 export function CreateEventPreview({ form }: { form: UseCreateEventReturn }) {
   const t = useTranslations("createEvent");
   const locale = useLocale() as Locale;
-  const reached = (s: CreateStep) => CREATE_STEPS.indexOf(s) <= form.furthest;
+  const reached = (s: DetailStep) => form.visited.has(s);
+  const inTickets = stageOf(form.step) === "tickets";
+  const ticketsReached = form.ticketSteps.some((s) => form.visited.has(s));
   // 收款顯示在票價那一列，所以填收款時亮的是那一塊
-  const lit = (s: CreateStep | CreateStep[]) =>
-    (Array.isArray(s) ? s : [s]).includes(form.step) && "bg-brand-soft ring-2 ring-brand";
+  const lit = (s: CreateStep, also = false) => (form.step === s || also) && "bg-brand-soft ring-2 ring-brand";
 
   const location = form.locations.data?.find((l) => l.id === form.locationId);
   const organizer = form.organizers.data?.find((o) => o.id === form.organizerId);
-  const tickets = form.ticketPlan ? planTicketSummary(form.ticketPlan) : null;
+  const summary =
+    form.ticketPlan && isShapeAnswered(form.ticketPlan) ? planTicketSummary(form.ticketPlan) : null;
+  const tickets = summary && summary.count > 0 ? summary : null;
   const description = plainDescription(form.description);
   const canRegister = form.missing.length === 0;
 
@@ -130,7 +134,7 @@ export function CreateEventPreview({ form }: { form: UseCreateEventReturn }) {
         <div
           className={cn(
             "-mx-1.5 mt-2 flex items-center justify-between gap-2.5 rounded-b-lg border-t border-hairline px-1.5 pb-1.5 pt-2.5",
-            lit(["payment", "tickets"])
+            lit("payment", inTickets)
           )}
         >
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -145,11 +149,11 @@ export function CreateEventPreview({ form }: { form: UseCreateEventReturn }) {
             ) : (
               <Bar className="h-2 w-1/2" />
             )}
-            {!reached("tickets") ? (
+            {!ticketsReached ? (
               <Bar className="h-3.5 w-2/5 bg-hairline" />
             ) : tickets ? (
               <span className="font-bold tabular-nums text-ink">
-                {t("tickets.from", { price: money(tickets.min) })}
+                {t("ticketStage.from", { price: money(tickets.min) })}
               </span>
             ) : (
               <span className="text-sm font-medium text-muted-ink">{t("preview.noTickets")}</span>

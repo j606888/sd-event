@@ -122,7 +122,19 @@ export async function GET(request: Request) {
     const attendeeMap = new Map(attendeeTotals.map((r) => [r.eventId, r]));
 
     // 待確認收款筆數屬於款項資訊，驗票人員不回
-    const canSeeMoney = isTeamAdmin(await getTeamRole(teamId, session.userId));
+    const role = await getTeamRole(teamId, session.userId);
+    const canSeeMoney = isTeamAdmin(role);
+
+    // 能不能刪除看「所有」報名紀錄（含已隱藏、已退款），跟上面顯示的人數不同
+    const recordCounts =
+      canSeeMoney && eventIds.length > 0
+        ? await db
+            .select({ eventId: eventRegistrations.eventId, count: count() })
+            .from(eventRegistrations)
+            .where(inArray(eventRegistrations.eventId, eventIds))
+            .groupBy(eventRegistrations.eventId)
+        : [];
+    const recordMap = new Map(recordCounts.map((r) => [r.eventId, Number(r.count)]));
 
     // Fetch locations for events
     const locationIds = list
@@ -142,7 +154,11 @@ export async function GET(request: Request) {
       registrationCount: countMap.get(e.id) ?? 0,
       attendeeCount: Number(attendeeMap.get(e.id)?.total ?? 0),
       checkedInCount: Number(attendeeMap.get(e.id)?.checkedIn ?? 0),
-      ...(canSeeMoney && { awaitingConfirmationCount: awaitingMap.get(e.id) ?? 0 }),
+      ...(canSeeMoney && {
+        awaitingConfirmationCount: awaitingMap.get(e.id) ?? 0,
+        registrationRecordCount: recordMap.get(e.id) ?? 0,
+        canDelete: role === "owner" || e.userId === session.userId,
+      }),
       location: e.locationId ? locationMap.get(e.locationId) || null : null,
     }));
     return NextResponse.json({ events: eventsWithCount });

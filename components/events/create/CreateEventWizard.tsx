@@ -1,17 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Check, Eye, Loader2, X } from "lucide-react";
-import { useLocale, useTranslations } from "next-intl";
+import { ArrowLeft, ArrowRight, Eye, Loader2, X } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Drawer } from "@/components/ui/drawer";
-import { TicketPlanWizard } from "@/components/events/management/tickets/wizard/TicketPlanWizard";
-import { buildDefaultPlan } from "@/components/events/management/tickets/wizard/plan-view";
-import { CREATE_STEPS, STEP_KIND } from "@/lib/create-event";
-import { planSteps, type PlanStep, type TicketPlan } from "@/lib/ticket-plan";
+import { WizardHelp } from "@/components/events/management/tickets/wizard/WizardHelp";
+import { DETAIL_STEPS, STEP_KIND, isDetailStep, isTicketStep, stageOf, type CreateStep } from "@/lib/create-event";
 import { cn } from "@/lib/utils";
-import { useCreateEvent, type UseCreateEventReturn } from "@/hooks/use-create-event";
+import { useCreateEvent } from "@/hooks/use-create-event";
 import { CreateEventPreview } from "./CreateEventPreview";
+import { CreateEventRail, shapePending, useStepLabel } from "./CreateEventRail";
 import {
   CoverStep,
   DatesStep,
@@ -20,25 +19,21 @@ import {
   OrganizerStep,
   PaymentStep,
   ReviewStep,
-  TicketsStep,
+  TicketStageStep,
   TitleStep,
   TypeStep,
-  useStepAnswers,
 } from "./CreateEventSteps";
 
 /**
- * 建立活動：一步一步填（類型 → 名稱 → 日期 → 地點 → 封面 → 介紹 → 主辦 → 收款 → 票券 → 完成）。
+ * 建立活動：第一大步填活動細節，第二大步設定票券，最後確認才建立。
  * 全螢幕蓋住後台版面，專心填完；右邊的報名頁預覽跟著長出來。
  */
 export function CreateEventWizard({ teamId }: { teamId: number }) {
   const t = useTranslations("createEvent");
-  const tWizard = useTranslations("ticketWizard");
-  const tTemplates = useTranslations("eventForm.templates");
-  const locale = useLocale();
   const form = useCreateEvent(teamId);
   const { step, idx } = form;
   const [previewOpen, setPreviewOpen] = useState(false);
-  const [ticketWizard, setTicketWizard] = useState<{ plan: TicketPlan; step: PlanStep } | null>(null);
+  const [railOpen, setRailOpen] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const headingRef = useRef<HTMLDivElement>(null);
   const firstRender = useRef(true);
@@ -53,29 +48,42 @@ export function CreateEventWizard({ teamId }: { teamId: number }) {
     headingRef.current?.focus({ preventScroll: true });
   }, [step]);
 
-  // 售票精靈：新的從「票價階段」開始（類型和天數前面已經問過、已帶入）；修改直接到確認頁
-  const openTicketWizard = (edit: boolean) => {
-    const plan =
-      form.ticketPlan ??
-      buildDefaultPlan({
-        eventType: form.type ?? "Workshop",
-        startAt: form.startAt,
-        endAt: form.endAt,
-        locale,
-        t: (key, values) => tWizard(key as never, values as never),
-        tTemplates: (key) => tTemplates(key as never),
-      });
-    setTicketWizard({ plan, step: edit ? "review" : planSteps(plan.kind)[1] });
-  };
-
-  const kind = step === "review" ? null : STEP_KIND[step];
-  const isLast = idx === CREATE_STEPS.length - 1;
-  const filledHere = form.filled[step];
+  const label = useStepLabel(form);
+  const stage = stageOf(step);
+  const kind = isDetailStep(step) ? STEP_KIND[step] : stage === "tickets" ? "required" : null;
+  const isLast = step === "review";
+  const canContinue = isDetailStep(step)
+    ? form.filled[step]
+    : form.stepProblems.length === 0 && !(step === "tickets.shape" && shapePending(form));
   const skippable = kind === "publish" || kind === "optional";
-  const nextStep = CREATE_STEPS[idx + 1];
+  const nextStep = form.steps[idx + 1];
+  const nextLabel =
+    step === "payment"
+      ? t("nav.nextTickets")
+      : step === "tickets.shape" && shapePending(form)
+        ? t("nav.nextPlain")
+        : nextStep
+          ? t("nav.next", { step: label(nextStep) })
+          : "";
+  // 這一大步裡的第幾題；「只有一堂課嗎」還沒回答時，不知道後面有幾題
+  const stageSteps: readonly CreateStep[] = stage === "tickets" ? form.ticketSteps : DETAIL_STEPS;
+  const n = stageSteps.indexOf(step) + 1;
+  const total = stageSteps.length;
+  const countless = stage === "review" || (stage === "tickets" && shapePending(form));
+  const heading = countless ? t(`stages.${stage}`) : t("stageStep", { stage: t(`stages.${stage}`), n, total });
+  const mobileHeading =
+    stage === "review"
+      ? t("mobile.review")
+      : countless
+        ? t("mobile.ticketsStart")
+        : t(`mobile.${stage}`, { n, total });
+  const bars = [
+    stage === "details" ? n / total : 1,
+    stage === "details" ? 0 : stage === "review" ? 1 : countless ? 0.1 : n / total,
+  ];
   const busy = form.saving != null;
 
-  // z-[95]：蓋過側邊欄（z-70）與模擬檢視橫幅（z-90），售票精靈（z-100）再蓋在上面
+  // z-[95]：蓋過側邊欄（z-70）與模擬檢視橫幅（z-90）
   return (
     <div className="fixed inset-0 z-[95] flex flex-col bg-paper">
       <header className="flex shrink-0 items-center gap-2 border-b border-hairline bg-white px-2 py-1.5 sm:px-4">
@@ -89,9 +97,6 @@ export function CreateEventWizard({ teamId }: { teamId: number }) {
         </button>
         <div className="min-w-0 flex-1">
           <h1 className="font-display text-base font-bold text-ink">{t("header.title")}</h1>
-          <p className="truncate text-xs text-muted-ink lg:hidden">
-            {t("header.progress", { n: idx + 1, total: CREATE_STEPS.length, step: t(`steps.${step}`) })}
-          </p>
         </div>
         <button
           type="button"
@@ -111,23 +116,37 @@ export function CreateEventWizard({ teamId }: { teamId: number }) {
           {form.saving === "draft" ? t("nav.saving") : t("header.saveDraft")}
         </Button>
       </header>
-      <div aria-hidden className="h-1 shrink-0 bg-hairline lg:hidden">
-        <div
-          className="h-1 bg-brand transition-[width] motion-reduce:transition-none"
-          style={{ width: `${Math.round(((idx + 1) / CREATE_STEPS.length) * 100)}%` }}
-        />
+      <div className="shrink-0 border-b border-hairline bg-white px-4 pb-3 lg:hidden">
+        <button
+          type="button"
+          onClick={() => setRailOpen(true)}
+          className="flex min-h-11 w-full items-center justify-between gap-3 text-left cursor-pointer"
+        >
+          <span className="min-w-0 truncate text-[15px] font-bold text-ink">{mobileHeading}</span>
+          <span className="shrink-0 text-sm font-semibold text-brand-strong">{t("mobile.showAll")}</span>
+        </button>
+        <div aria-hidden className="flex gap-1.5">
+          {bars.map((value, i) => (
+            <div key={i} className="h-1.5 flex-1 overflow-hidden rounded-full bg-hairline">
+              <div
+                className="h-full bg-brand transition-[width] motion-reduce:transition-none"
+                style={{ width: `${Math.round(value * 100)}%` }}
+              />
+            </div>
+          ))}
+        </div>
       </div>
 
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex max-w-[1320px] items-start gap-6 px-4 py-5 md:px-6 md:py-7">
-          <StepRail form={form} />
+          <CreateEventRail form={form} className="sticky top-0 hidden w-60 shrink-0 lg:block" />
 
           {/* 後台版面已經有 <main>，這裡不再包一層 */}
           <div className="min-w-0 flex-1">
             <section className="surface-card flex flex-col gap-6 px-5 pt-5 md:px-7 md:pt-6 lg:pb-5">
               <div className="flex flex-wrap items-center gap-2.5">
                 <span className="text-[13px] font-semibold text-brand-strong">
-                  {t("stepOf", { n: idx + 1, total: CREATE_STEPS.length })}
+                  {heading}
                 </span>
                 {kind && (
                   <span
@@ -141,6 +160,7 @@ export function CreateEventWizard({ teamId }: { teamId: number }) {
                     {t(`kind.${kind}`)}
                   </span>
                 )}
+                {stage === "tickets" && <WizardHelp key={step} />}
               </div>
 
               <div ref={headingRef} tabIndex={-1} className="outline-none">
@@ -152,7 +172,9 @@ export function CreateEventWizard({ teamId }: { teamId: number }) {
                 {step === "description" && <DescriptionStep form={form} />}
                 {step === "organizer" && <OrganizerStep form={form} />}
                 {step === "payment" && <PaymentStep form={form} />}
-                {step === "tickets" && <TicketsStep form={form} onOpenWizard={openTicketWizard} />}
+                {isTicketStep(step) && form.ticketPlan && (
+                  <TicketStageStep form={form} plan={form.ticketPlan} step={step} />
+                )}
                 {step === "review" && <ReviewStep form={form} />}
               </div>
 
@@ -200,7 +222,7 @@ export function CreateEventWizard({ teamId }: { teamId: number }) {
                       </>
                     ) : (
                       <>
-                        {skippable && !filledHere && (
+                        {skippable && !canContinue && (
                           <Button
                             type="button"
                             variant="outline"
@@ -212,11 +234,11 @@ export function CreateEventWizard({ teamId }: { teamId: number }) {
                         )}
                         <Button
                           type="button"
-                          disabled={!filledHere}
+                          disabled={!canContinue}
                           onClick={form.next}
                           className="h-12 min-w-0 flex-1 gap-2 bg-brand px-4 text-[15px] font-bold text-ink hover:bg-brand-hover sm:flex-none sm:px-5"
                         >
-                          <span className="truncate">{t("nav.next", { step: t(`steps.${nextStep}`) })}</span>
+                          <span className="truncate">{nextLabel}</span>
                           <ArrowRight className="size-4" aria-hidden />
                         </Button>
                       </>
@@ -242,94 +264,17 @@ export function CreateEventWizard({ teamId }: { teamId: number }) {
         </div>
       </div>
 
+      {railOpen && (
+        <Drawer open onClose={() => setRailOpen(false)} title={t("rail.drawerTitle")} className="bg-paper">
+          <CreateEventRail form={form} onNavigate={() => setRailOpen(false)} />
+        </Drawer>
+      )}
+
       {previewOpen && (
         <Drawer open onClose={() => setPreviewOpen(false)} title={t("preview.title")}>
           <CreateEventPreview form={form} />
         </Drawer>
       )}
-
-      {ticketWizard && (
-        <TicketPlanWizard
-          initialPlan={ticketWizard.plan}
-          startStep={ticketWizard.step}
-          eventStartDate={form.startAt.slice(0, 10)}
-          mode="create"
-          onClose={() => setTicketWizard(null)}
-          onFinish={async (plan) => {
-            form.applyTicketPlan(plan);
-            setTicketWizard(null);
-            return null;
-          }}
-        />
-      )}
     </div>
-  );
-}
-
-/** 左邊的步驟列（桌機）：每一步的答案、跳過的標「之後再填」 */
-function StepRail({ form }: { form: UseCreateEventReturn }) {
-  const t = useTranslations("createEvent");
-  const answers = useStepAnswers(form);
-  return (
-    <nav aria-label={t("rail.label")} className="sticky top-0 hidden w-56 shrink-0 flex-col gap-0.5 lg:flex">
-      {CREATE_STEPS.map((s, i) => {
-        const current = i === form.idx;
-        const visited = i <= form.furthest;
-        const filled = form.filled[s];
-        const optionalKind = s !== "review" && STEP_KIND[s] !== "required";
-        const later = !current && visited && !filled && optionalKind;
-        const done = !current && visited && filled && s !== "review";
-        const sub =
-          s === "review"
-            ? visited
-              ? form.missing.length > 0
-                ? t("nav.publishHint", { count: form.missing.length })
-                : t("review.readyTitle")
-              : t("rail.notYet")
-            : current
-              ? filled
-                ? answers[s]
-                : t("rail.filling")
-              : later
-                ? t("rail.later")
-                : done
-                  ? answers[s]
-                  : t("rail.notYet");
-        return (
-          <button
-            key={s}
-            type="button"
-            onClick={() => form.goTo(s)}
-            disabled={!form.canJumpTo(s)}
-            aria-current={current ? "step" : undefined}
-            className={cn(
-              "flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left cursor-pointer disabled:cursor-default",
-              current ? "bg-white ring-1 ring-inset ring-card-border" : "enabled:hover:bg-white/60"
-            )}
-          >
-            <span
-              className={cn(
-                "mt-px flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-bold",
-                current
-                  ? "bg-ink text-white"
-                  : done
-                    ? "bg-brand text-ink"
-                    : later
-                      ? "border-2 border-dashed border-butter bg-white text-butter-ink"
-                      : "bg-hairline text-muted-ink"
-              )}
-            >
-              {done ? <Check className="size-3.5" strokeWidth={3} /> : <span>{i + 1}</span>}
-            </span>
-            <span className="flex min-w-0 flex-col">
-              <span className="text-sm font-semibold text-ink">{t(`steps.${s}`)}</span>
-              <span className={cn("truncate text-xs", later ? "font-semibold text-butter-ink" : "text-muted-ink")}>
-                {sub}
-              </span>
-            </span>
-          </button>
-        );
-      })}
-    </nav>
   );
 }

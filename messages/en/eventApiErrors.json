@@ -17,7 +17,8 @@
     "publicKeyRequired": "Missing public key",
     "publishNeedsLocation": "Set a venue before publishing",
     "publishNeedsBankInfo": "Set a bank account before publishing",
-    "publishNeedsTickets": "Set up tickets before publishing"
+    "publishNeedsTickets": "Set up tickets before publishing",
+    "deleteHasRegistrations": "This event has registrations, so it can't be deleted"
   },
   "coupons": {
     "codeRequired": "Please provide a coupon code",

@@ -34,7 +34,14 @@
   },
   "listRow": {
     "registered": "Registered",
-    "checkedIn": "Checked in"
+    "checkedIn": "Checked in",
+    "menu": {
+      "moreAria": "More actions for {name}",
+      "delete": "Delete event",
+      "cannotDelete": "Can't delete",
+      "hasRegistrations": "{count, plural, one {# registration} other {# registrations}} on record, so the event has to stay.",
+      "notAllowed": "Only the event's creator or the team owner can delete it."
+    }
   },
   "card": {
     "onSale": "On sale",
@@ -215,5 +222,12 @@
       "action": "Upload cover"
     },
     "publishBlocked": "{count, plural, one {# more thing} other {# more things}} to finish before publishing"
+  },
+  "delete": {
+    "title": "Delete “{name}”?",
+    "description": "The event and its ticket settings will be deleted for good, and the registration link will stop working.",
+    "confirm": "Delete event",
+    "deleting": "Deleting…",
+    "failed": "Couldn't delete the event. Please try again."
   }
 }

@@ -3,19 +3,32 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useUploadThing } from "@/lib/uploadthing";
 import {
-  CREATE_STEPS,
+  buildDefaultPlan,
+  PLAN_KIND_BY_EVENT_TYPE,
+  planProblems,
+  spanDays,
+  syncPlanDates,
+} from "@/components/events/management/tickets/wizard/plan-view";
+import {
   DATE_PRESET_BY_TYPE,
-  PUBLISH_STEPS,
+  DETAIL_STEPS,
+  isDetailStep,
+  isTicketStep,
   isValidRange,
   presetRange,
   presetWeekend,
   shiftEnd,
   taipeiToday,
+  ticketSteps as ticketStepsOf,
+  toPlanStep,
   type CreateStep,
   type DatePreset,
+  type DetailStep,
+  type PublishItem,
+  type TicketStep,
 } from "@/lib/create-event";
 import { fromTaipeiDateTimeLocal } from "@/lib/format-event-date";
 import type { EventType } from "@/lib/event-templates";
@@ -27,29 +40,26 @@ import {
   useSavedOrganizers,
 } from "@/hooks/use-saved-info";
 
-const EVENT_TYPE_BY_PLAN_KIND: Record<TicketPlan["kind"], EventType> = {
-  workshop: "Workshop",
-  party: "Party",
-  festival: "Festival",
-};
-
 const MAX_COVER_SIZE = 4 * 1024 * 1024;
 
 /**
- * 建立活動精靈的狀態：一步一步填，最後一次建立活動（含票券），存成草稿或直接發布。
+ * 建立活動精靈的狀態：先填活動細節、再設定票券，最後一次建立活動，存成草稿或直接發布。
  *
- * 必填（類型、名稱、日期）沒填不能往下；發布前要填（地點、收款、票券）與選填的步驟
- * 可以「之後再填」，存成草稿後在活動頁的待辦清單補。
+ * 必填（類型、名稱、日期）沒填不能往下；地點、收款與選填的步驟可以「之後再填」，
+ * 存成草稿後在活動頁的待辦清單補。票券不能跳過，要走完每一題才到得了確認頁。
  */
 export function useCreateEvent(teamId: number) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const tForm = useTranslations("eventForm.errors");
   const t = useTranslations("createEvent");
+  const tWizard = useTranslations("ticketWizard");
+  const tTemplates = useTranslations("eventForm.templates");
+  const locale = useLocale();
 
   const [step, setStep] = useState<CreateStep>("type");
-  /** 走到過最遠的一步：預覽與步驟列依它決定哪些已經「走到」 */
-  const [furthest, setFurthest] = useState(0);
+  /** 走到過的步驟：預覽與步驟列依它決定哪些已經「走到」 */
+  const [visited, setVisited] = useState<ReadonlySet<CreateStep>>(new Set<CreateStep>(["type"]));
   const [touched, setTouched] = useState(false);
 
   const [type, setTypeState] = useState<EventType | null>(null);
@@ -71,7 +81,9 @@ export function useCreateEvent(teamId: number) {
   const [coverPreview, setCoverPreview] = useState<string | null>(null);
   const [coverError, setCoverError] = useState<string | null>(null);
   const [description, setDescriptionState] = useState("");
-  const [ticketPlan, setTicketPlan] = useState<TicketPlan | null>(null);
+  const [planDraft, setPlanDraft] = useState<TicketPlan | null>(null);
+  /** 還沒動過票券時，改了日期就整份重新帶入（早鳥截止日也跟著日期） */
+  const [planTouched, setPlanTouched] = useState(false);
 
   const [saving, setSaving] = useState<"draft" | "publish" | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -80,7 +92,7 @@ export function useCreateEvent(teamId: number) {
   // 中途失敗再按一次時，不要重複建立活動、重複上傳封面、重複寫票券
   const createdEventIdRef = useRef<number | null>(null);
   const uploadedCoverRef = useRef<{ file: File; url: string } | null>(null);
-  const savedPlanRef = useRef<TicketPlan | null>(null);
+  const savedPlanRef = useRef<string | null>(null);
 
   const locations = useSavedLocations(teamId);
   const organizers = useSavedOrganizers(teamId);
@@ -125,12 +137,26 @@ export function useCreateEvent(teamId: number) {
     setPreset(next);
   };
 
+  const syncPlan = (plan: TicketPlan) =>
+    isValidRange(startAt, endAt)
+      ? syncPlanDates(plan, startAt, endAt, locale, (n) => tWizard("labels.dayPass", { n }))
+      : plan;
+  /** 目前的票券答案；天數一律跟著活動日期 */
+  const ticketPlan = planDraft ? syncPlan(planDraft) : null;
+
+  const updateTicketPlan = (fn: (plan: TicketPlan) => TicketPlan) => {
+    setPlanTouched(true);
+    setPlanDraft((prev) => (prev ? fn(syncPlan(prev)) : prev));
+  };
+
   /** 換類型：日期沒自己改過就換成該類型常見的時間；已設定的票券是照舊類型產生的，要清掉 */
   const setType = (next: EventType) => {
     if (next === type) return;
-    if (ticketPlan && !window.confirm(t("type.switchConfirm"))) return;
+    if (planTouched && !window.confirm(t("type.switchConfirm"))) return;
     setTypeState(next);
-    setTicketPlan(null);
+    setPlanDraft(null);
+    setPlanTouched(false);
+    setVisited((prev) => new Set([...prev].filter(isDetailStep)));
     if (!datesTouched) applyPreset(DATE_PRESET_BY_TYPE[next]);
   };
 
@@ -172,14 +198,8 @@ export function useCreateEvent(teamId: number) {
     setCoverError(null);
   };
 
-  /** 售票精靈完成：精靈裡也能改活動型態，類型跟著答案走 */
-  const applyTicketPlan = (plan: TicketPlan) => {
-    setTicketPlan(plan);
-    setTypeState(EVENT_TYPE_BY_PLAN_KIND[plan.kind]);
-  };
-
   const datesValid = isValidRange(startAt, endAt);
-  const filled: Record<CreateStep, boolean> = {
+  const filled: Record<DetailStep, boolean> = {
     type: type != null,
     title: title.trim() !== "",
     dates: datesValid,
@@ -189,28 +209,73 @@ export function useCreateEvent(teamId: number) {
     organizer: organizerId != null,
     // 選了開放 LINE Pay 就要選收款好友，不然存檔時會默默不開
     payment: bankInfoId != null && (!linePay || linePayeeId != null),
-    tickets: ticketPlan != null,
-    review: true,
   };
   const requiredValid = filled.type && filled.title && filled.dates;
-  const missing = PUBLISH_STEPS.filter((s) => !filled[s]);
 
-  const idx = CREATE_STEPS.indexOf(step);
+  const ticketSteps = ticketStepsOf(
+    ticketPlan ?? { kind: PLAN_KIND_BY_EVENT_TYPE[type ?? "Workshop"], days: spanDays(startAt, endAt) }
+  );
+  const steps: CreateStep[] = [...DETAIL_STEPS, ...ticketSteps, "review"];
+  const idx = steps.indexOf(step);
+
+  const ticketProblems = ticketPlan ? planProblems(ticketPlan) : [];
+  /** 每一題都看過、也沒有要修的地方，才算設定好 */
+  const ticketsDone =
+    ticketPlan != null && ticketProblems.length === 0 && ticketSteps.every((s) => visited.has(s));
+  const detailsDone = requiredValid && DETAIL_STEPS.every((s) => visited.has(s));
+
+  const missing: PublishItem[] = [
+    ...(filled.location ? [] : ["location" as const]),
+    ...(filled.payment ? [] : ["payment" as const]),
+    ...(ticketsDone ? [] : ["tickets" as const]),
+  ];
+
+  /** 這一題要先修好才能往下；最後一題連「一張票都沒賣」也要擋 */
+  const stepProblems =
+    !isTicketStep(step)
+      ? []
+      : step === ticketSteps[ticketSteps.length - 1]
+        ? ticketProblems
+        : ticketProblems.filter((p) => p.step === toPlanStep(step) && p.key !== "noTickets");
+
+  /** 票券從哪一題開始（或接著）填 */
+  const ticketEntry: TicketStep = ticketSteps.find((s) => !visited.has(s)) ?? ticketSteps[0];
 
   const goTo = (next: CreateStep) => {
-    const i = CREATE_STEPS.indexOf(next);
+    if (!isDetailStep(next) && type != null && (planDraft == null || !planTouched)) {
+      setPlanDraft(
+        buildDefaultPlan({
+          eventType: type,
+          startAt,
+          endAt,
+          locale,
+          t: (key, values) => tWizard(key as never, values as never),
+          tTemplates: (key) => tTemplates(key as never),
+        })
+      );
+    }
     setStep(next);
-    setFurthest((f) => Math.max(f, i));
+    setVisited((prev) => {
+      const reached = isDetailStep(next) ? DETAIL_STEPS.slice(0, DETAIL_STEPS.indexOf(next) + 1) : [next];
+      return new Set([...prev, ...reached]);
+    });
   };
 
-  /** 步驟列能不能直接跳過去：往回都可以；往後要先把必填的三步填好 */
-  const canJumpTo = (target: CreateStep) => CREATE_STEPS.indexOf(target) <= idx || requiredValid;
+  /**
+   * 步驟列能不能直接跳過去：活動細節往回都可以，往後要先把必填的三步填好；
+   * 票券要等細節走完，而且一題一題來；確認頁要兩大步都完成。
+   */
+  const canJumpTo = (target: CreateStep) => {
+    if (isDetailStep(target)) return steps.indexOf(target) <= idx || requiredValid;
+    if (!detailsDone) return false;
+    return isTicketStep(target) ? visited.has(target) || target === ticketEntry : ticketsDone;
+  };
 
   const next = () => {
-    if (idx < CREATE_STEPS.length - 1) goTo(CREATE_STEPS[idx + 1]);
+    if (idx < steps.length - 1) goTo(steps[idx + 1]);
   };
   const back = () => {
-    if (idx > 0) setStep(CREATE_STEPS[idx - 1]);
+    if (idx > 0) goTo(steps[idx - 1]);
   };
 
   const submit = async (publish: boolean) => {
@@ -220,6 +285,8 @@ export function useCreateEvent(teamId: number) {
       return;
     }
     if (publish && missing.length > 0) return;
+    // 沒設定完的票券不存（裡面有還沒看過的預設價格），先講清楚
+    if (!ticketsDone && planTouched && !window.confirm(t("ticketStage.incompleteConfirm"))) return;
     setSaving(publish ? "publish" : "draft");
     setSaveError(null);
 
@@ -281,17 +348,18 @@ export function useCreateEvent(teamId: number) {
         if (!res.ok) throw new Error(data.error || t("errors.saveFailed"));
       }
 
-      if (ticketPlan && savedPlanRef.current !== ticketPlan) {
+      const planJson = ticketsDone ? JSON.stringify(ticketPlan) : null;
+      if (planJson && savedPlanRef.current !== planJson) {
         stage = "tickets";
         const res = await fetch(`/api/events/${eventId}/ticket-plan`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           credentials: "include",
-          body: JSON.stringify({ plan: ticketPlan }),
+          body: `{"plan":${planJson}}`,
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || t("errors.ticketsFailed"));
-        savedPlanRef.current = ticketPlan;
+        savedPlanRef.current = planJson;
       }
 
       if (publish) {
@@ -322,7 +390,13 @@ export function useCreateEvent(teamId: number) {
     // 步驟
     step,
     idx,
-    furthest,
+    steps,
+    ticketSteps,
+    ticketEntry,
+    visited,
+    detailsDone,
+    ticketsDone,
+    stepProblems,
     goTo,
     canJumpTo,
     next,
@@ -362,7 +436,7 @@ export function useCreateEvent(teamId: number) {
     description,
     setDescription: touch(setDescriptionState),
     ticketPlan,
-    applyTicketPlan: touch(applyTicketPlan),
+    updateTicketPlan: touch(updateTicketPlan),
     // 常用資訊
     locations,
     organizers,

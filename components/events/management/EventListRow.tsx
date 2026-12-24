@@ -42,6 +42,8 @@ type EventListRowProps = {
   checkedInCount?: number;
   /** 待確認收款筆數；驗票人員沒有這個數字，不給就不顯示 */
   awaitingConfirmationCount?: number;
+  /** 列尾的「⋯」選單；沒給就顯示箭頭 */
+  actions?: ReactNode;
 };
 
 function Stat({
@@ -69,6 +71,7 @@ export function EventListRow({
   attendeeCount = 0,
   checkedInCount = 0,
   awaitingConfirmationCount,
+  actions,
 }: EventListRowProps) {
   const t = useTranslations("events");
   const tPayment = useTranslations("enums.paymentStatus");
@@ -76,82 +79,91 @@ export function EventListRow({
   const status = getEventStatus(event);
   const badge = STATUS_BADGE[status];
 
+  // ⋯ 選單是按鈕，不能包在連結裡，所以外框放在連結外層
   return (
-    <Link
-      href={`/events/${event.id}`}
+    <div
       className={cn(
-        "flex flex-wrap items-center gap-x-5 gap-y-3 rounded-2xl border bg-white p-3 pr-4 transition-colors hover:border-brand sm:flex-nowrap",
+        "flex items-start rounded-2xl border bg-white transition-colors hover:border-brand sm:items-center",
         status === "draft" ? "border-dashed border-gray-400" : "border-card-border"
       )}
     >
-      {/* Thumbnail */}
-      <div className="relative hidden h-16 w-24 shrink-0 overflow-hidden rounded-xl bg-field sm:block">
-        {isRenderableImageSrc(event.coverUrl) ? (
-          <Image
-            src={event.coverUrl}
-            alt={event.title}
-            fill
-            className="object-cover"
-            sizes="96px"
-          />
-        ) : (
-          <div className="flex h-full w-full items-center justify-center bg-brand-soft font-display text-2xl font-bold text-brand-strong">
-            {event.title?.trim().charAt(0) || "♪"}
-          </div>
+      <Link
+        href={`/events/${event.id}`}
+        className={cn(
+          "flex min-w-0 flex-1 flex-wrap items-center gap-x-5 gap-y-3 rounded-2xl p-3 sm:flex-nowrap",
+          !actions && "pr-4"
         )}
-      </div>
+      >
+        {/* Thumbnail */}
+        <div className="relative hidden h-16 w-24 shrink-0 overflow-hidden rounded-xl bg-field sm:block">
+          {isRenderableImageSrc(event.coverUrl) ? (
+            <Image
+              src={event.coverUrl}
+              alt={event.title}
+              fill
+              className="object-cover"
+              sizes="96px"
+            />
+          ) : (
+            <div className="flex h-full w-full items-center justify-center bg-brand-soft font-display text-2xl font-bold text-brand-strong">
+              {event.title?.trim().charAt(0) || "♪"}
+            </div>
+          )}
+        </div>
 
-      {/* Main info */}
-      <div className="min-w-0 flex-1 basis-56">
-        <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-          <span className="truncate text-[17px] font-bold text-ink">{event.title}</span>
-          <span
-            className={cn(
-              "inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-bold",
-              badge.className
-            )}
-          >
-            {badge.dot && <span className={cn("size-1.5 rounded-full", badge.dot)} aria-hidden />}
-            <span>{t(`status.${status}`)}</span>
-          </span>
-        </p>
-        <p className="mt-0.5 truncate text-sm text-muted-ink">
-          {[getEventDateLabel(event.startAt, event.endAt, locale), event.location?.name]
-            .filter(Boolean)
-            .join(" ・ ")}
-        </p>
-      </div>
+        {/* Main info */}
+        <div className="min-w-0 flex-1 basis-56">
+          <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+            <span className="truncate text-[17px] font-bold text-ink">{event.title}</span>
+            <span
+              className={cn(
+                "inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-bold",
+                badge.className
+              )}
+            >
+              {badge.dot && <span className={cn("size-1.5 rounded-full", badge.dot)} aria-hidden />}
+              <span>{t(`status.${status}`)}</span>
+            </span>
+          </p>
+          <p className="mt-0.5 truncate text-sm text-muted-ink">
+            {[getEventDateLabel(event.startAt, event.endAt, locale), event.location?.name]
+              .filter(Boolean)
+              .join(" ・ ")}
+          </p>
+        </div>
 
-      {/* 數字：一眼看出哪一場有事要處理 */}
-      {status !== "draft" && (
-        <div className="flex shrink-0 gap-6 sm:gap-7">
-          <Stat
-            label={t("listRow.registered")}
-            value={t.rich("units.people", { count: attendeeCount, num: statNumber, unit: statUnit })}
-          />
-          {awaitingConfirmationCount !== undefined && (
+        {/* 數字：一眼看出哪一場有事要處理 */}
+        {status !== "draft" && (
+          <div className="flex shrink-0 gap-6 sm:gap-7">
             <Stat
-              label={tPayment("reported")}
-              value={t.rich("units.registrations", {
-                count: awaitingConfirmationCount,
+              label={t("listRow.registered")}
+              value={t.rich("units.people", { count: attendeeCount, num: statNumber, unit: statUnit })}
+            />
+            {awaitingConfirmationCount !== undefined && (
+              <Stat
+                label={tPayment("reported")}
+                value={t.rich("units.registrations", {
+                  count: awaitingConfirmationCount,
+                  num: statNumber,
+                  unit: statUnit,
+                })}
+                tone={awaitingConfirmationCount > 0 ? "text-butter-ink" : "text-muted-ink"}
+              />
+            )}
+            <Stat
+              label={t("listRow.checkedIn")}
+              value={t.rich("units.ofTotal", {
+                count: checkedInCount,
+                total: attendeeCount,
                 num: statNumber,
                 unit: statUnit,
               })}
-              tone={awaitingConfirmationCount > 0 ? "text-butter-ink" : "text-muted-ink"}
             />
-          )}
-          <Stat
-            label={t("listRow.checkedIn")}
-            value={t.rich("units.ofTotal", {
-              count: checkedInCount,
-              total: attendeeCount,
-              num: statNumber,
-              unit: statUnit,
-            })}
-          />
-        </div>
-      )}
-      <ChevronRight className="hidden size-[18px] shrink-0 text-gray-400 sm:block" />
-    </Link>
+          </div>
+        )}
+        {!actions && <ChevronRight className="hidden size-[18px] shrink-0 text-gray-400 sm:block" />}
+      </Link>
+      {actions && <div className="shrink-0 py-2 pr-2">{actions}</div>}
+    </div>
   );
 }

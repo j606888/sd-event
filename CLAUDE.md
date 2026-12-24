@@ -16,6 +16,12 @@ What it does well, and why each piece exists:
   time so the charged amount can't drift from what was shown.
 - **Ticket groups, multi-select & mutual exclusion** — Full-Pass vs single-class vs party add-ons,
   with rules like "pick one of these" or "choosing a Full-Pass locks the single-class group."
+- **Two-part event creation** — `/events/new` asks for event details, then tickets, then a final review;
+  tickets can't be skipped before publishing. Steps live in `lib/create-event.ts`, and the ticket questions
+  are the same ones the ticket wizard uses (`planSteps()` in `lib/ticket-plan.ts`). A Workshop first asks
+  "just one class, no party?"; yes (`TicketPlan.single`) sells one ticket and skips Full Pass / Day Pass.
+- **Deleting events** — only events with zero registration records (hidden and refunded ones count) can be
+  deleted, by the creator or team owner, from the "⋯" menu in the event list. There is no archive.
 - **Leader / Follower stats** — every attendee has a dance role, which organizers need for balance.
 - **Payment tracking** (`pending → reported → confirmed | rejected`) — attendees upload a transfer
   screenshot at `/report-payment/[registrationKey]`; organizers confirm and an email goes out.

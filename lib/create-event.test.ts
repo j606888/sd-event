@@ -34,6 +34,10 @@ describe("presetWeekend", () => {
 
 describe("presetRange", () => {
   it("builds each preset around the Saturday", () => {
+    expect(presetRange("afternoon", "2026-12-12")).toEqual({
+      startAt: "2026-12-12T14:00",
+      endAt: "2026-12-12T16:00",
+    });
     expect(presetRange("night", "2026-12-12")).toEqual({
       startAt: "2026-12-12T20:00",
       endAt: "2026-12-13T00:00",

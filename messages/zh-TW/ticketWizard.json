@@ -15,6 +15,8 @@
   },
   "steps": {
     "type": "活動型態",
+    "shape": "賣法",
+    "price": "票價",
     "tiers": "票價階段",
     "full": "Full Pass",
     "day": "Day Pass",
@@ -197,7 +199,8 @@
     "blankNames": "有票券還沒取名字",
     "tierDates": "票價階段的截止日要一段比一段晚",
     "couponCode": "折扣碼只能用英文字母、數字、- 和 _",
-    "goFix": "去修改"
+    "goFix": "去修改",
+    "shape": "還沒回答是不是只有一堂課"
   },
   "blocks": {
     "full": "一張全包",
@@ -241,7 +244,8 @@
     "groupDay": "Day Pass",
     "groupClasses": "單堂課",
     "groupParties": "Party",
-    "groupEntry": "入場票"
+    "groupEntry": "入場票",
+    "singleClass": "課程票"
   },
   "overview": {
     "banner": "這些票券是用售票精靈建立的",
@@ -271,12 +275,34 @@
     "builtCoupon": "折扣碼",
     "helpTitle": "有賣法不在這裡？",
     "helpBody": "說說你想怎麼賣，",
-    "helpLink": "IG 私訊 @damn.dingding"
+    "helpLink": "IG 私訊 @damn.dingding",
+    "growTitle": "之後要加課或加 Party？",
+    "growBody": "改成多堂課之後，原本這張票會留著當其中一堂課，已經報名的人不受影響。",
+    "growButton": "改賣法"
   },
   "rail": {
     "tickets": "{count} 種票",
     "tiers": "{count} 段，自動換價",
     "singlePrice": "單一價格",
-    "none": "沒有"
+    "none": "沒有",
+    "oneClass": "只有一堂課",
+    "manyClasses": "多堂課或有 Party"
+  },
+  "shape": {
+    "title": "這次只有一堂課，而且沒有 Party 嗎？",
+    "description": "只有一堂課的話，等一下只要填一種票的價格。",
+    "one": "對，只有一堂課",
+    "oneDescription": "只賣一種票，不用設定 Full Pass、Day Pass",
+    "many": "不只，有多堂課或有 Party",
+    "manyDescription": "接著設定 Full Pass、單堂課和 Party",
+    "later": "之後才決定加課或加 Party 也沒關係，到「票券設定」就能改。"
+  },
+  "price": {
+    "title": "這堂課賣多少？",
+    "description": "時間一到自動換價，最後一段就是現場價。",
+    "tier": "階段",
+    "until": "賣到哪一天",
+    "noEnd": "不截止",
+    "tiered": "票價分階段調漲"
   }
 }

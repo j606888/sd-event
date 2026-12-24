@@ -5,8 +5,10 @@ import { Minus, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import {
   alignPlanPrices,
+  isShapeAnswered,
   newFlatTicket,
   pairPrice,
+  setPlanShape,
   spliceTierPrices,
   syncDayPasses,
   type PlanEventKind,
@@ -16,7 +18,7 @@ import {
 } from "@/lib/ticket-plan";
 import { cn } from "@/lib/utils";
 import { PlanBlocks, PlanPaths } from "./PlanBlocks";
-import { newPlanKey, planProblems, shortDate } from "./plan-view";
+import { newPlanKey, planPaths, planProblems, shortDate } from "./plan-view";
 import {
   AddRowButton,
   CheckRow,
@@ -184,30 +186,160 @@ export function TypeStep({ plan, update, dayDates }: StepProps) {
   );
 }
 
+// ============ 1b. 賣法（Workshop） ============
+
+export function ShapeStep({ plan, update }: StepProps) {
+  const t = useTranslations("ticketWizard");
+  const answered = isShapeAnswered(plan);
+  const pick = (single: boolean) => update((p) => setPlanShape(p, single, t("labels.singleClass")));
+  return (
+    <div className="flex flex-col gap-6">
+      <StepIntro title={t("shape.title")} description={t("shape.description")} />
+      <div role="radiogroup" aria-label={t("shape.title")} className="grid gap-3 sm:grid-cols-2">
+        <OptionCard
+          kind="radio"
+          selected={plan.single === true}
+          onClick={() => pick(true)}
+          title={t("shape.one")}
+          description={t("shape.oneDescription")}
+        />
+        <OptionCard
+          kind="radio"
+          selected={answered && plan.single !== true}
+          onClick={() => pick(false)}
+          title={t("shape.many")}
+          description={t("shape.manyDescription")}
+        />
+      </div>
+      <SkippedNote>{t("shape.later")}</SkippedNote>
+    </div>
+  );
+}
+
+// ============ 1c. 票價（只有一堂課：階段和價格同一頁） ============
+
+export function SingleClassStep({ plan, update }: StepProps) {
+  const t = useTranslations("ticketWizard");
+  const { setTiered, setTier, addTier, removeTier } = tierActions(update);
+  const ticket = plan.classes.tickets[0];
+  if (!ticket) return null;
+  const patch = (next: Partial<PlanTicket>) =>
+    update((p) => ({
+      ...p,
+      classes: { ...p.classes, tickets: p.classes.tickets.map((x, i) => (i === 0 ? { ...x, ...next } : x)) },
+    }));
+  const setPrice = (index: number, value: number) =>
+    patch({ prices: ticket.prices.map((p, i) => (i === index ? value : p)) });
+  const tierDatesBad = planProblems(plan).some((p) => p.key === "tierDates");
+  const label = "text-[13px] font-semibold text-ink";
+  return (
+    <div className="flex flex-col gap-5">
+      <StepIntro title={t("price.title")} description={t("price.description")} />
+      <label className="flex max-w-sm flex-col gap-1.5">
+        <span className="text-sm font-semibold text-ink">{t("full.nameLabel")}</span>
+        <WizardInput value={ticket.name} maxLength={100} onChange={(e) => patch({ name: e.target.value })} />
+      </label>
+      {plan.tiered ? (
+        <div className="flex flex-col gap-2.5">
+          {plan.tiers.map((tier, i) => {
+            const last = i === plan.tiers.length - 1;
+            return (
+              <div key={tier.key} className="flex items-end gap-1 rounded-xl p-3.5 ring-1 ring-inset ring-hairline">
+                <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] gap-x-3 gap-y-2.5 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1.1fr)_minmax(0,0.9fr)]">
+                  <label className="col-span-2 flex min-w-0 flex-col gap-1.5 sm:col-span-1">
+                    <span className={label}>{t("price.tier")}</span>
+                    <WizardInput
+                      aria-label={t("tiers.nameAria", { n: i + 1 })}
+                      value={tier.name}
+                      onChange={(e) => setTier(i, { name: e.target.value })}
+                    />
+                  </label>
+                  {last ? (
+                    <div className="flex min-w-0 flex-col gap-1.5">
+                      <span className={label}>{t("price.until")}</span>
+                      <span className="flex h-11 items-center text-sm text-muted-ink">{t("price.noEnd")}</span>
+                    </div>
+                  ) : (
+                    <label className="flex min-w-0 flex-col gap-1.5">
+                      <span className={label}>{t("price.until")}</span>
+                      <WizardInput
+                        type="date"
+                        aria-label={t("tiers.endsAria", { n: i + 1 })}
+                        value={tier.endsAt}
+                        onChange={(e) => setTier(i, { endsAt: e.target.value })}
+                        className="min-w-0"
+                      />
+                    </label>
+                  )}
+                  <div className="flex min-w-0 flex-col gap-1.5">
+                    <span className={label}>{t("full.priceLabel")}</span>
+                    <PriceInput
+                      value={ticket.prices[i] ?? 0}
+                      ariaLabel={`${tier.name || t("tiers.nameAria", { n: i + 1 })} · ${t("full.priceLabel")}`}
+                      onChange={(v) => setPrice(i, v)}
+                    />
+                  </div>
+                </div>
+                {plan.tiers.length > 2 && !last && (
+                  <RemoveRowButton onClick={() => removeTier(i)} label={t("tiers.remove", { n: i + 1 })} />
+                )}
+              </div>
+            );
+          })}
+          {tierDatesBad && <p className="text-sm font-medium text-red-600">{t("review.tierDates")}</p>}
+          {plan.tiers.length < 6 && <AddRowButton onClick={addTier}>{t("tiers.add")}</AddRowButton>}
+        </div>
+      ) : (
+        <div className="flex max-w-40 flex-col gap-1.5">
+          <span className={label}>{t("full.priceLabel")}</span>
+          <PriceInput
+            value={ticket.prices[0] ?? 0}
+            ariaLabel={t("full.priceLabel")}
+            onChange={(v) => setPrice(0, v)}
+          />
+        </div>
+      )}
+      {/* 存成單一價格之後階段就不留了，沒有階段可以打開 */}
+      {plan.tiers.length > 1 && (
+        <CheckRow checked={plan.tiered} onChange={setTiered}>
+          {t("price.tiered")}
+        </CheckRow>
+      )}
+    </div>
+  );
+}
+
 // ============ 2. 票價階段 ============
 
 const TIMELINE_TONES = ["bg-brand-strong text-white", "bg-brand text-ink", "bg-brand-soft text-ink"];
 
+/** 票價階段的編輯動作；「票價階段」和「只有一堂課」的票價頁共用 */
+function tierActions(update: Update) {
+  return {
+    setTiered: (tiered: boolean) => update((p) => withPairPrices(alignPlanPrices({ ...p, tiered }))),
+    setTier: (index: number, patch: { name?: string; endsAt?: string }) =>
+      update((p) => ({ ...p, tiers: p.tiers.map((tier, i) => (i === index ? { ...tier, ...patch } : tier)) })),
+    addTier: () =>
+      update((p) => {
+        const at = p.tiers.length - 1;
+        const next = spliceTierPrices(p, at, "insert");
+        const tiers = [...p.tiers];
+        tiers.splice(at, 0, { key: newPlanKey(), name: "", endsAt: "" });
+        return withPairPrices({ ...next, tiers, early: { ...p.early, tierIndex: Math.min(p.early.tierIndex, at) } });
+      }),
+    removeTier: (index: number) =>
+      update((p) => {
+        const next = spliceTierPrices(p, index, "remove");
+        const tiers = p.tiers.filter((_, i) => i !== index);
+        return withPairPrices(alignPlanPrices({ ...next, tiers }));
+      }),
+  };
+}
+
 export function TiersStep({ plan, update, tierFields }: StepProps) {
   const t = useTranslations("ticketWizard");
   const datesOk = !planProblems(plan).some((p) => p.key === "tierDates");
-  const setTiered = (tiered: boolean) => update((p) => withPairPrices(alignPlanPrices({ ...p, tiered })));
-  const setTier = (index: number, patch: { name?: string; endsAt?: string }) =>
-    update((p) => ({ ...p, tiers: p.tiers.map((tier, i) => (i === index ? { ...tier, ...patch } : tier)) }));
-  const addTier = () =>
-    update((p) => {
-      const at = p.tiers.length - 1;
-      const next = spliceTierPrices(p, at, "insert");
-      const tiers = [...p.tiers];
-      tiers.splice(at, 0, { key: newPlanKey(), name: "", endsAt: "" });
-      return withPairPrices({ ...next, tiers, early: { ...p.early, tierIndex: Math.min(p.early.tierIndex, at) } });
-    });
-  const removeTier = (index: number) =>
-    update((p) => {
-      const next = spliceTierPrices(p, index, "remove");
-      const tiers = p.tiers.filter((_, i) => i !== index);
-      return withPairPrices(alignPlanPrices({ ...next, tiers }));
-    });
+  const { setTiered, setTier, addTier, removeTier } = tierActions(update);
 
   return (
     <div className="flex flex-col gap-6">
@@ -894,7 +1026,7 @@ export function ReviewStep({ plan, goTo }: StepProps) {
           </ul>
         </div>
       )}
-      {plan.kind !== "party" && (
+      {planPaths(plan).length > 0 && (
         <section className="flex flex-col gap-2.5">
           <h3 className="text-base font-bold text-ink">{t("review.pathsTitle")}</h3>
           <PlanPaths plan={plan} />

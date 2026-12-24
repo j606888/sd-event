@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/db";
-import { eventPurchaseItems, events, teamMembers } from "@/db/schema";
+import { eventPurchaseItems, eventRegistrations, events, teamMembers } from "@/db/schema";
 import { getSession } from "@/lib/auth";
 import { requireAuth, requireTeamAdmin, requireTeamMember } from "@/lib/api-auth";
 import { isEventType, type EventType } from "@/lib/event-templates";
@@ -139,7 +139,10 @@ export async function PATCH(request: Request, { params }: Params) {
   return NextResponse.json({ event: updated });
 }
 
-/** 刪除活動（需為該團隊成員） */
+/**
+ * 刪除活動：限建立者或團隊擁有者，而且沒有任何報名紀錄。
+ * 報名、付款紀錄會跟著活動一起消失，所以已隱藏、已退款的也算。
+ */
 export async function DELETE(_request: Request, { params }: Params) {
   const authError = await requireAuth();
   if (authError) return authError;
@@ -183,6 +186,17 @@ export async function DELETE(_request: Request, { params }: Params) {
     }
   }
 
-  await db.delete(events).where(eq(events.id, eventId));
+  const deleted = await db.transaction(async (tx) => {
+    // 鎖住活動列：同時送出的報名會等這裡結束，不會剛報名就被一起刪掉
+    await tx.select({ id: events.id }).from(events).where(eq(events.id, eventId)).for("update");
+    const [registrations] = await tx
+      .select({ n: count() })
+      .from(eventRegistrations)
+      .where(eq(eventRegistrations.eventId, eventId));
+    if (Number(registrations?.n ?? 0) > 0) return false;
+    await tx.delete(events).where(eq(events.id, eventId));
+    return true;
+  });
+  if (!deleted) return apiError("eventApiErrors.events.deleteHasRegistrations", 409);
   return NextResponse.json({ ok: true });
 }

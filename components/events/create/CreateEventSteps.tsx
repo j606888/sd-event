@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CalendarDays, Check, ImageUp, Plus, Ticket } from "lucide-react";
+import { CalendarDays, ImageUp, Plus } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,11 +13,27 @@ import { LinePayeeDrawer } from "@/components/events/management/LinePayeeDrawer"
 import { ChoicePair, OptionCard, StepIntro } from "@/components/events/management/tickets/wizard/WizardControls";
 import { dayDateLabels, money } from "@/components/events/management/tickets/wizard/plan-view";
 import {
-  CREATE_STEPS,
+  ClassesStep,
+  DayStep,
+  EntryStep,
+  FullStep,
+  PartyStep,
+  ShapeStep,
+  SingleClassStep,
+  SpecialStep,
+  TiersStep,
+  useTierFields,
+  type StepProps,
+} from "@/components/events/management/tickets/wizard/WizardSteps";
+import {
   DATE_PRESETS,
+  DETAIL_STEPS,
   TITLE_MAX_LENGTH,
   rangeSpan,
-  type CreateStep,
+  STEP_KIND,
+  toPlanStep,
+  type DetailStep,
+  type TicketStep,
 } from "@/lib/create-event";
 import { EVENT_TYPES } from "@/lib/event-templates";
 import {
@@ -26,7 +42,7 @@ import {
   getEventTimeRange,
 } from "@/lib/format-event-date";
 import type { Locale } from "@/lib/locale";
-import { compileTicketPlan, type TicketPlan } from "@/lib/ticket-plan";
+import { compileTicketPlan, type PlanStep, type TicketPlan } from "@/lib/ticket-plan";
 import { cn, isRenderableImageSrc } from "@/lib/utils";
 import type { UseCreateEventReturn } from "@/hooks/use-create-event";
 import { bankInfoTitle, type SavedBankInfo, type SavedOrganizer } from "@/hooks/use-saved-info";
@@ -81,14 +97,13 @@ export function planTicketSummary(plan: TicketPlan) {
   return { count: items.length, min: all.length > 0 ? Math.min(...all) : 0, rows };
 }
 
-/** 每一步填好之後的答案（步驟列、完成頁共用） */
-export function useStepAnswers(form: UseCreateEventReturn): Record<CreateStep, string> {
+/** 活動細節每一步填好之後的答案（步驟列、確認頁共用） */
+export function useStepAnswers(form: UseCreateEventReturn): Record<DetailStep, string> {
   const t = useTranslations("createEvent");
   const locale = useLocale() as Locale;
   const location = form.locations.data?.find((l) => l.id === form.locationId);
   const organizer = form.organizers.data?.find((o) => o.id === form.organizerId);
   const bank = form.bankInfos.data?.find((b) => b.id === form.bankInfoId);
-  const tickets = form.ticketPlan ? planTicketSummary(form.ticketPlan) : null;
   const withLine = form.linePay && form.linePayeeId != null;
   return {
     type: form.type ? t(`type.options.${form.type}.title`) : "",
@@ -103,8 +118,6 @@ export function useStepAnswers(form: UseCreateEventReturn): Record<CreateStep, s
         ? t("answers.withLinePay", { bank: bankInfoTitle(bank) })
         : bankInfoTitle(bank)
       : "",
-    tickets: tickets ? t("answers.tickets", { count: tickets.count, price: money(tickets.min) }) : "",
-    review: "",
   };
 }
 
@@ -148,8 +161,10 @@ function AddNewCard({
   );
 }
 
-function wasSkipped(form: UseCreateEventReturn, step: CreateStep) {
-  return CREATE_STEPS.indexOf(step) < form.furthest && !form.filled[step];
+/** 走過去了又回來，但還沒填 */
+function wasSkipped(form: UseCreateEventReturn, step: DetailStep) {
+  const following = DETAIL_STEPS[DETAIL_STEPS.indexOf(step) + 1] ?? form.ticketSteps[0];
+  return form.visited.has(following) && !form.filled[step];
 }
 
 // ============ 1 類型 ============
@@ -669,90 +684,95 @@ export function PaymentStep({ form }: CreateStepProps) {
   );
 }
 
-// ============ 9 票券 ============
+// ============ 第二大步：票券 ============
 
-export function TicketsStep({
+/** 售票精靈的題目，直接接在活動細節後面問 */
+export function TicketStageStep({
   form,
-  onOpenWizard,
-}: CreateStepProps & { onOpenWizard: (edit: boolean) => void }) {
-  const t = useTranslations("createEvent");
-  const summary = form.ticketPlan ? planTicketSummary(form.ticketPlan) : null;
+  plan,
+  step,
+}: CreateStepProps & { plan: TicketPlan; step: TicketStep }) {
+  const t = useTranslations("ticketWizard");
+  const locale = useLocale();
+  const tierFields = useTierFields(plan);
+  const planStep = toPlanStep(step);
+  const goToPlanStep = (target: PlanStep) => {
+    if (target !== "type" && target !== "review") form.goTo(`tickets.${target}`);
+  };
+  const props: StepProps = {
+    plan,
+    update: form.updateTicketPlan,
+    dayDates: dayDateLabels(form.startAt.slice(0, 10), 7, locale),
+    tierFields,
+    goTo: goToPlanStep,
+  };
+  // 截止日排錯在欄位旁邊已經有提示，不重複
+  const problems = form.stepProblems.filter(
+    (p) => p.key !== "shape" && !(p.key === "tierDates" && p.step === planStep)
+  );
   return (
     <div className="flex flex-col gap-5">
-      <StepIntro title={t("tickets.title")} description={t("tickets.description")} />
-      {summary ? (
-        <>
-          <div className="rounded-2xl ring-1 ring-inset ring-card-border">
-            <div className="flex items-center gap-2.5 border-b border-hairline px-4 py-3">
-              <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-brand text-ink">
-                <Ticket className="size-3.5" aria-hidden />
-              </span>
-              <span className="min-w-0 flex-1 font-bold text-ink">
-                {t("tickets.doneTitle", { count: summary.count })}
-              </span>
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => onOpenWizard(true)}
-                className="h-10 px-3 text-sm font-semibold text-brand-strong"
-              >
-                {t("tickets.edit")}
-              </Button>
-            </div>
-            <div className="flex flex-col divide-y divide-hairline px-4 py-1.5">
-              {summary.rows.map((row) => (
-                <div key={row.key} className="flex items-baseline justify-between gap-3 py-2.5 text-sm">
-                  <span className="flex min-w-0 flex-col">
-                    <span className="font-semibold text-ink">{row.title}</span>
-                    {row.names !== row.title && (
-                      <span className="truncate text-[13px] text-muted-ink">{row.names}</span>
-                    )}
-                  </span>
-                  <span className="shrink-0 font-semibold tabular-nums text-ink">
-                    {row.varies ? t("tickets.from", { price: money(row.min) }) : money(row.min)}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-          <p className="text-[13px] text-muted-ink">{t("tickets.editLater")}</p>
-        </>
-      ) : (
-        <>
-          <div className="flex flex-wrap items-center gap-4 rounded-2xl bg-brand-soft px-5 py-5">
-            <Ticket className="size-7 shrink-0 text-brand-strong" aria-hidden />
-            <div className="min-w-0 flex-1 basis-60">
-              <p className="font-bold text-ink">{t("tickets.emptyTitle")}</p>
-              <p className="mt-0.5 text-sm text-gray-700">
-                {t("tickets.emptyDescription", {
-                  type: form.type ? t(`type.options.${form.type}.title`) : "",
-                })}
-              </p>
-            </div>
-            <Button
-              type="button"
-              onClick={() => onOpenWizard(false)}
-              className="h-12 bg-ink px-5 font-bold text-white hover:bg-ink/90"
-            >
-              {t("tickets.start")}
-            </Button>
-          </div>
-          {wasSkipped(form, "tickets") && <SkippedNotice>{t("tickets.skipped")}</SkippedNotice>}
-        </>
+      {planStep === "shape" && <ShapeStep {...props} />}
+      {planStep === "price" && <SingleClassStep {...props} />}
+      {planStep === "tiers" && <TiersStep {...props} />}
+      {planStep === "full" && <FullStep {...props} />}
+      {planStep === "day" && <DayStep {...props} />}
+      {planStep === "classes" && <ClassesStep {...props} />}
+      {planStep === "party" && (plan.kind === "party" ? <EntryStep {...props} /> : <PartyStep {...props} />)}
+      {planStep === "special" && <SpecialStep {...props} />}
+      {problems.length > 0 && (
+        <ul role="alert" className="flex flex-col gap-1 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
+          {problems.map((p) => (
+            <li key={p.key} className="flex flex-wrap items-center gap-x-3">
+              <span>{t(`review.${p.key}`)}</span>
+              {p.step !== planStep && (
+                <button
+                  type="button"
+                  onClick={() => goToPlanStep(p.step)}
+                  className="min-h-9 font-semibold text-red-900 underline underline-offset-2 cursor-pointer"
+                >
+                  {t("review.goFix")}
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );
 }
 
-// ============ 10 完成 ============
+// ============ 確認並建立 ============
 
 export function ReviewStep({ form }: CreateStepProps) {
   const t = useTranslations("createEvent");
   const answers = useStepAnswers(form);
   const missing = form.missing;
-  const optional = (["cover", "description", "organizer"] as const).filter((s) => !form.filled[s]);
-  const done = CREATE_STEPS.filter((s) => s !== "review" && form.filled[s]);
   const ready = missing.length === 0;
+  const tickets = form.ticketPlan ? planTicketSummary(form.ticketPlan) : null;
+
+  const card = (stage: "details" | "tickets", onEdit: () => void, rows: React.ReactNode) => (
+    <section
+      className="overflow-hidden rounded-2xl ring-1 ring-inset ring-card-border"
+      aria-labelledby={`review-${stage}`}
+    >
+      <div className="flex items-center justify-between gap-3 py-1.5 pl-4 pr-2">
+        <h3 id={`review-${stage}`} className="font-bold text-ink">
+          {t(`stages.${stage}`)}
+        </h3>
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={onEdit}
+          aria-label={t("review.editAria", { stage: t(`stages.${stage}`) })}
+          className="h-11 px-3 text-sm font-semibold text-brand-strong"
+        >
+          {t("review.edit")}
+        </Button>
+      </div>
+      <dl className="px-4 pb-1.5">{rows}</dl>
+    </section>
+  );
 
   return (
     <div className="flex flex-col gap-5">
@@ -769,11 +789,13 @@ export function ReviewStep({ form }: CreateStepProps) {
           {missing.map((s) => (
             <div key={s} className="flex items-center gap-2.5 py-1.5 pl-4 pr-2.5">
               <span aria-hidden className="size-[18px] shrink-0 rounded-full border-2 border-dashed border-butter-ink" />
-              <span className="min-w-0 flex-1 font-semibold text-ink">{t(`steps.${s}`)}</span>
+              <span className="min-w-0 flex-1 font-semibold text-ink">
+                {s === "tickets" ? t("stages.tickets") : t(`steps.${s}`)}
+              </span>
               <Button
                 type="button"
                 variant="ghost"
-                onClick={() => form.goTo(s)}
+                onClick={() => form.goTo(s === "tickets" ? form.ticketEntry : s)}
                 className="h-10 bg-white px-3.5 text-sm font-semibold text-ink hover:bg-white/80"
               >
                 {t("review.fill")}
@@ -783,42 +805,41 @@ export function ReviewStep({ form }: CreateStepProps) {
         </section>
       )}
 
-      <section className="rounded-2xl pb-2 ring-1 ring-inset ring-card-border" aria-labelledby="review-done">
-        <h3 id="review-done" className="px-4 pb-1.5 pt-3.5 text-sm font-bold text-ink">
-          {t("review.doneHeading")}
-        </h3>
-        {done.map((s) => (
-          <div key={s} className="flex items-center gap-2.5 px-4 py-1.5 text-sm">
-            <span aria-hidden className="flex size-[18px] shrink-0 items-center justify-center rounded-full bg-brand">
-              <Check className="size-3 text-ink" strokeWidth={3.5} />
-            </span>
-            <span className="w-24 shrink-0 text-muted-ink">{t(`steps.${s}`)}</span>
-            <span className="min-w-0 flex-1 truncate font-semibold text-ink">{answers[s]}</span>
+      {card(
+        "details",
+        () => form.goTo("type"),
+        DETAIL_STEPS.map((s) => (
+          <div key={s} className="flex justify-between gap-4 border-t border-hairline py-2.5 text-sm">
+            <dt className="shrink-0 text-muted-ink">{t(`steps.${s}`)}</dt>
+            <dd
+              className={cn(
+                "min-w-0 break-words text-right",
+                form.filled[s] ? "font-semibold text-ink" : "text-muted-ink"
+              )}
+            >
+              {form.filled[s]
+                ? answers[s]
+                : STEP_KIND[s] === "optional"
+                  ? t("review.empty")
+                  : t("review.later")}
+            </dd>
           </div>
-        ))}
-      </section>
-
-      {optional.length > 0 && (
-        <section className="rounded-2xl pb-2 ring-1 ring-inset ring-hairline" aria-labelledby="review-optional">
-          <h3 id="review-optional" className="px-4 pb-1.5 pt-3.5 text-sm font-bold text-ink">
-            {t("review.optionalHeading")}
-          </h3>
-          {optional.map((s) => (
-            <div key={s} className="flex items-center gap-2.5 py-1 pl-4 pr-2.5 text-sm">
-              <span aria-hidden className="size-[18px] shrink-0 rounded-full border-2 border-dashed border-gray-400" />
-              <span className="min-w-0 flex-1 text-ink">{t(`steps.${s}`)}</span>
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => form.goTo(s)}
-                className="h-10 px-3 text-sm font-semibold text-brand-strong"
-              >
-                {t("review.fill")}
-              </Button>
-            </div>
-          ))}
-        </section>
+        ))
       )}
+
+      {tickets &&
+        card(
+          "tickets",
+          () => form.goTo(form.ticketSteps[0]),
+          tickets.rows.map((row) => (
+            <div key={row.key} className="flex justify-between gap-4 border-t border-hairline py-2.5 text-sm">
+              <dt className="min-w-0 break-words text-ink">{row.names}</dt>
+              <dd className="shrink-0 font-semibold tabular-nums text-ink">
+                {row.varies ? t("ticketStage.from", { price: money(row.min) }) : money(row.min)}
+              </dd>
+            </div>
+          ))
+        )}
     </div>
   );
 }

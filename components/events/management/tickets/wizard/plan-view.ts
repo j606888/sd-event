@@ -1,7 +1,11 @@
 import { nanoid } from "nanoid";
+import { rangeSpan } from "@/lib/create-event";
 import {
   compileTicketPlan,
   createDefaultTicketPlan,
+  isShapeAnswered,
+  isSingleClass,
+  syncDayPasses,
   type CompiledItem,
   type PlanEventKind,
   type PlanStep,
@@ -49,13 +53,33 @@ export function dayDateLabels(startDate: string, count: number, locale: string):
   });
 }
 
-/** 活動起訖（datetime-local，台北時間）涵蓋幾個日曆天 */
-function spanDays(startAt: string, endAt: string): number {
-  const s = startAt.slice(0, 10);
-  const e = endAt.slice(0, 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(s) || !/^\d{4}-\d{2}-\d{2}$/.test(e)) return 1;
-  const days = Math.round((Date.parse(e) - Date.parse(s)) / DAY_MS) + 1;
-  return Math.max(1, Math.min(4, days));
+/** 活動起訖（datetime-local，台北時間）算幾天；跨夜到清晨結束的算一天 */
+export function spanDays(startAt: string, endAt: string): number {
+  const span = rangeSpan(startAt, endAt);
+  if (!span || span.overnight) return 1;
+  return Math.min(4, span.days);
+}
+
+/** 活動日期改了：天數、Day Pass 和課程的「第幾天」跟著調整 */
+export function syncPlanDates(
+  plan: TicketPlan,
+  startAt: string,
+  endAt: string,
+  locale: string,
+  dayPassName: (n: number) => string
+): TicketPlan {
+  if (plan.kind === "party") return plan;
+  const days = spanDays(startAt, endAt);
+  const dayDates = dayDateLabels(startAt.slice(0, 10), days, locale);
+  const next = syncDayPasses({ ...plan, days }, dayDates, dayPassName);
+  return {
+    ...next,
+    day: { ...next.day, enabled: next.day.enabled && (plan.kind === "festival" || days > 1) },
+    classes: {
+      ...next.classes,
+      tickets: next.classes.tickets.map((c) => (c.day != null && c.day > days ? { ...c, day: days } : c)),
+    },
+  };
 }
 
 /**
@@ -117,7 +141,7 @@ export function buildDefaultPlan(opts: {
 
 // ============ 確認頁／後台共用的呈現 ============
 
-export type BlockId = "full" | "day" | "single" | "entry";
+export type BlockId = "full" | "day" | "single" | "entry" | "oneClass";
 
 export type PlanBlock = {
   id: BlockId;
@@ -136,6 +160,10 @@ export function planBlocks(plan: TicketPlan): PlanBlock[] {
   const blocks: PlanBlock[] = [];
   if (plan.kind === "party") {
     blocks.push({ id: "entry", step: "party", rows: of("entry"), groups: [] });
+    return blocks;
+  }
+  if (isSingleClass(plan)) {
+    blocks.push({ id: "oneClass", step: "price", rows: of("classes"), groups: [] });
     return blocks;
   }
   if (of("full").length) blocks.push({ id: "full", step: "full", rows: of("full"), groups: [] });
@@ -164,7 +192,7 @@ export type PlanPath = {
 
 /** 「報名者怎麼買」：買 Full Pass，或不買 Full Pass 自己搭（取代逐條規則） */
 export function planPaths(plan: TicketPlan): PlanPath[] {
-  if (plan.kind === "party") return [];
+  if (plan.kind === "party" || isSingleClass(plan)) return [];
   const blocks = compileTicketPlan(plan).groups.map((g) => g.key);
   const full = blocks.includes("full");
   const day = blocks.includes("day");
@@ -198,7 +226,7 @@ export function planPaths(plan: TicketPlan): PlanPath[] {
 }
 
 export type PlanProblem = {
-  key: "noTickets" | "blankNames" | "tierDates" | "couponCode";
+  key: "shape" | "noTickets" | "blankNames" | "tierDates" | "couponCode";
   step: PlanStep;
 };
 
@@ -206,12 +234,16 @@ export type PlanProblem = {
 export function planProblems(plan: TicketPlan): PlanProblem[] {
   const problems: PlanProblem[] = [];
   const compiled = compileTicketPlan(plan);
-  if (compiled.items.length === 0) problems.push({ key: "noTickets", step: "type" });
+  const single = isSingleClass(plan);
+  if (!isShapeAnswered(plan)) problems.push({ key: "shape", step: "shape" });
+  if (compiled.items.length === 0) problems.push({ key: "noTickets", step: single ? "price" : "full" });
   const blank = compiled.items.find((i) => !i.name.trim() || /·\s*$/.test(i.name));
   if (blank) {
     const step: PlanStep =
       blank.groupKey === "classes"
-        ? "classes"
+        ? single
+          ? "price"
+          : "classes"
         : blank.groupKey === "parties" || blank.groupKey === "entry"
           ? "party"
           : blank.groupKey === "day"
@@ -222,7 +254,7 @@ export function planProblems(plan: TicketPlan): PlanProblem[] {
   if (plan.tiered) {
     const ends = plan.tiers.slice(0, -1).map((t) => t.endsAt);
     const ok = ends.every((e, i) => /^\d{4}-\d{2}-\d{2}$/.test(e) && (i === 0 || e > ends[i - 1]));
-    if (!ok) problems.push({ key: "tierDates", step: "tiers" });
+    if (!ok) problems.push({ key: "tierDates", step: single ? "price" : "tiers" });
   }
   if (plan.coupon.enabled && !/^[A-Za-z0-9_-]{1,32}$/.test(plan.coupon.code.trim())) {
     problems.push({ key: "couponCode", step: "special" });

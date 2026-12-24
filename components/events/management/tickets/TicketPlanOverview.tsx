@@ -3,11 +3,11 @@
 import { CircleHelp, ListChecks, Pencil } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
-import { compileTicketPlan, type PlanStep, type TicketPlan } from "@/lib/ticket-plan";
+import { compileTicketPlan, isSingleClass, type PlanStep, type TicketPlan } from "@/lib/ticket-plan";
 import type { PurchaseItemDraft } from "@/hooks/use-event-form";
 import { cn } from "@/lib/utils";
 import { PlanBlocks, PlanPaths } from "./wizard/PlanBlocks";
-import { currentTierIndex, shortDate } from "./wizard/plan-view";
+import { currentTierIndex, planPaths, shortDate } from "./wizard/plan-view";
 import { useTierFields } from "./wizard/WizardSteps";
 
 const TIMELINE_TONES = ["bg-brand-strong text-white", "bg-brand text-ink", "bg-brand-soft text-ink"];
@@ -101,7 +101,7 @@ export function TicketPlanOverview({
               <span className="text-[13px] font-bold text-ink">{tSteps("tiers")}</span>
               <button
                 type="button"
-                onClick={() => onEditStep("tiers")}
+                onClick={() => onEditStep(isSingleClass(plan) ? "price" : "tiers")}
                 aria-label={tBlocks("editAria", { block: tSteps("tiers") })}
                 className="inline-flex min-h-10 items-center gap-1 rounded-lg px-2.5 text-sm font-semibold text-brand-strong hover:bg-brand-soft cursor-pointer"
               >
@@ -147,7 +147,19 @@ export function TicketPlanOverview({
         </section>
 
         <aside className="flex w-full flex-col gap-4 lg:w-[22rem] lg:shrink-0">
-          {plan.kind !== "party" && (
+          {isSingleClass(plan) && (
+            <section className="surface-card flex flex-col items-start gap-3 px-5 py-4">
+              <div>
+                <h3 className="text-[15px] font-bold text-ink">{t("growTitle")}</h3>
+                <p className="text-[13px] text-muted-ink">{t("growBody")}</p>
+              </div>
+              <Button type="button" variant="outline" onClick={() => onEditStep("shape")} className="h-11 bg-white">
+                {t("growButton")}
+              </Button>
+            </section>
+          )}
+
+          {planPaths(plan).length > 0 && (
             <section className="surface-card flex flex-col gap-3 px-5 py-4">
               <h3 className="text-[15px] font-bold text-ink">{tReview("pathsTitle")}</h3>
               <PlanPaths plan={plan} compact />

@@ -4,14 +4,23 @@
     "leave": "Leave event setup",
     "leaveConfirm": "Anything you haven't saved will be lost. Leave anyway?",
     "saveDraft": "Save draft",
-    "preview": "Preview registration page",
-    "progress": "{n} / {total} · {step}"
+    "preview": "Preview registration page"
   },
   "rail": {
     "label": "Setup steps",
     "filling": "In progress",
     "later": "Fill in later",
-    "notYet": "Not yet"
+    "notYet": "Not yet",
+    "stageProgress": "Step {n} of {total}",
+    "stageDone": "Done",
+    "stageLater": "{count} to fill in later",
+    "ticketsFirst": "One question first",
+    "ticketsTodo": "Comes after event details",
+    "ticketsPartial": "Not finished yet",
+    "reviewTodo": "After both parts are done",
+    "reviewNow": "One last look",
+    "moreSteps": "The next questions depend on this answer",
+    "drawerTitle": "All steps"
   },
   "steps": {
     "type": "Event type",
@@ -22,10 +31,8 @@
     "description": "Description",
     "organizer": "Organizer",
     "payment": "Payment",
-    "tickets": "Tickets",
-    "review": "Finish"
+    "review": "Review and create"
   },
-  "stepOf": "Step {n} of {total}",
   "kind": {
     "required": "Required",
     "publish": "Can wait · needed to publish",
@@ -39,7 +46,9 @@
     "publish": "Publish event",
     "saving": "Saving…",
     "publishing": "Publishing…",
-    "publishHint": "{count, plural, one {# more thing} other {# more things}} to finish before publishing"
+    "publishHint": "{count, plural, one {# more thing} other {# more things}} to finish before publishing",
+    "nextPlain": "Next",
+    "nextTickets": "Next part: Tickets"
   },
   "type": {
     "title": "What kind of event is it?",
@@ -53,7 +62,7 @@
       },
       "Workshop": {
         "title": "Workshop",
-        "description": "Classes, usually with a party at night"
+        "description": "Classes, even just one"
       },
       "Festival": {
         "title": "Festival",
@@ -89,6 +98,7 @@
     "description": "Taiwan time. Pick a common one, then adjust.",
     "presetsLabel": "Common times",
     "presets": {
+      "afternoon": "One afternoon 14:00–16:00",
       "night": "One-night party 20:00–24:00",
       "weekend": "Weekend (Sat–Sun)",
       "three": "Three days (Fri–Sun)"
@@ -167,27 +177,17 @@
     "addLinePayeeDescription": "Name, LINE ID or add-friend link",
     "skipped": "You skipped this step. Set a bank account before publishing, or registrants won't know where to pay."
   },
-  "tickets": {
-    "title": "Which tickets will you sell?",
-    "description": "The ticket wizard sets up Full Passes, Day Passes, single classes and early-bird prices, one question at a time. About 2 minutes.",
-    "emptyTitle": "No tickets yet",
-    "emptyDescription": "Answers are pre-filled for a {type} on these dates — you just check the prices.",
-    "start": "Start ticket wizard",
-    "doneTitle": "{count, plural, one {# ticket type set up} other {# ticket types set up}}",
-    "edit": "Edit",
-    "from": "from {price}",
-    "editLater": "After creating the event you can change them any time under Tickets.",
-    "skipped": "You skipped this step. Set up tickets before publishing so registrants have something to buy."
-  },
   "review": {
     "readyTitle": "All set",
-    "readyDescription": "Publish now, or save a draft for your team to look over first.",
+    "readyDescription": "Publishing creates the event and its tickets together. You can also save a draft for your team to check first.",
     "missingTitle": "Almost ready to publish",
     "missingDescription": "Save a draft for now and come back once the venue and account are settled.",
     "missingHeading": "Needed before publishing",
-    "doneHeading": "Done",
-    "optionalHeading": "Optional — add any time",
-    "fill": "Fill in"
+    "fill": "Fill in",
+    "edit": "Edit",
+    "editAria": "Edit {stage}",
+    "later": "Fill in later",
+    "empty": "Not filled in"
   },
   "answers": {
     "cover": "Image chosen",
@@ -211,5 +211,22 @@
     "saveFailed": "Couldn't save. Please try again",
     "ticketsFailed": "The event was saved, but the tickets weren't. Please try again",
     "publishFailed": "The event was saved as a draft but not published. Please try again"
+  },
+  "stages": {
+    "details": "Event details",
+    "tickets": "Tickets",
+    "review": "Review and create"
+  },
+  "stageStep": "{stage} {n} / {total}",
+  "mobile": {
+    "details": "Part 1: Event details {n} / {total}",
+    "tickets": "Part 2: Tickets {n} / {total}",
+    "ticketsStart": "Part 2: Tickets",
+    "review": "Final review",
+    "showAll": "All steps"
+  },
+  "ticketStage": {
+    "from": "From {price}",
+    "incompleteConfirm": "Tickets aren't finished, so they won't be saved in the draft. Save everything else?"
   }
 }
