@@ -5,7 +5,10 @@ import {
   createDefaultTicketPlan,
   pairPrice,
   parseTicketPlan,
+  planSteps,
   rateToPercentOff,
+  resolvePlanStep,
+  setPlanShape,
   spliceTierPrices,
   syncDayPasses,
   type PlanLabels,
@@ -119,6 +122,71 @@ describe("compileTicketPlan", () => {
     const compiled = compileTicketPlan(plan);
     expect(compiled.tiers).toEqual([]);
     expect(compiled.items.every((i) => i.prices.length === 0)).toBe(true);
+  });
+});
+
+describe("single-class workshop", () => {
+  const fresh = (dayDates = ["1/16（六）"]) =>
+    createDefaultTicketPlan({ kind: "workshop", dayDates, tierEnds: ["2026-12-31", "2027-01-10"], labels, newKey });
+
+  it("asks nothing else until the question is answered", () => {
+    expect(planSteps(fresh())).toEqual(["type", "shape", "review"]);
+  });
+
+  it("sells one required, tiered ticket and only asks for its price", () => {
+    const plan = setPlanShape(fresh(), true, "課程票");
+    expect(planSteps(plan)).toEqual(["type", "shape", "price", "review"]);
+    const compiled = compileTicketPlan(plan);
+    expect(compiled.groups).toMatchObject([{ key: "classes", required: true }]);
+    expect(compiled.items).toHaveLength(1);
+    expect(compiled.items[0]).toMatchObject({ name: "課程票", amount: 800, flat: false });
+    expect(compiled.items[0].prices.map((p) => p.amount)).toEqual([600, 700, 800]);
+    expect(compiled.exclusions).toEqual([]);
+    expect(parseTicketPlan(JSON.parse(JSON.stringify(plan)))?.single).toBe(true);
+  });
+
+  it("ignores Full Pass, parties and extra classes without losing them", () => {
+    const plan = setPlanShape(workshop(), true, "課程票");
+    expect(compileTicketPlan(plan).items.map((i) => [i.key, i.name])).toEqual([["c1", "Body Movement"]]);
+    const back = compileTicketPlan(setPlanShape(plan, false, "課程票"));
+    expect(back.items.map((i) => i.key)).toEqual(["full", "day-1", "day-2", "c1", "c2", "p1"]);
+  });
+
+  it("keeps a saved ticket as one of the classes when more are added", () => {
+    const plan = { ...setPlanShape(fresh(), true, "課程票"), ids: { tiers: {}, groups: {}, items: { single: 7 } } };
+    const many = setPlanShape(plan, false, "課程票");
+    expect(many.classes.enabled).toBe(true);
+    expect(many.classes.tickets.map((t) => t.key)).toEqual(["single"]);
+  });
+
+  it("drops the ticket it made if it was never saved", () => {
+    const many = setPlanShape(setPlanShape(fresh(), true, "課程票"), false, "課程票");
+    expect(many.classes).toMatchObject({ enabled: false, tickets: [] });
+    expect(parseTicketPlan(JSON.parse(JSON.stringify(many)))).not.toBeNull();
+  });
+});
+
+describe("planSteps", () => {
+  it("only asks about Day Passes for a workshop of two days or more", () => {
+    const one = { kind: "workshop" as const, days: 1, single: false };
+    expect(planSteps(one)).not.toContain("day");
+    expect(planSteps({ ...one, days: 2 })).toContain("day");
+    expect(planSteps({ ...one, day: { enabled: true } })).toContain("day");
+  });
+
+  it("treats plans saved before the question existed as several classes", () => {
+    const steps = planSteps({ kind: "workshop", days: 2, ids: { tiers: {}, groups: {}, items: {} } });
+    expect(steps).toEqual(["type", "shape", "tiers", "full", "day", "classes", "party", "special", "review"]);
+  });
+
+  it("does not ask parties and festivals about a single class", () => {
+    expect(planSteps({ kind: "party", days: 1 })).toEqual(["type", "tiers", "party", "special", "review"]);
+    expect(planSteps({ kind: "festival", days: 3 })).toEqual(["type", "tiers", "full", "day", "classes", "party", "special", "review"]);
+  });
+
+  it("moves on to the next question when the current one disappears", () => {
+    const steps = planSteps({ kind: "workshop", days: 1, single: false });
+    expect(resolvePlanStep(steps, "day")).toBe("classes");
   });
 });
 

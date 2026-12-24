@@ -2,17 +2,22 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeft, ArrowRight, Check, CircleHelp, Loader2, MessageCircle, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Loader2, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import {
   compileTicketPlan,
+  isShapeAnswered,
+  isSingleClass,
   planSteps,
+  resolvePlanStep,
   type PlanStep,
   type TicketPlan,
 } from "@/lib/ticket-plan";
 import { cn } from "@/lib/utils";
 import { dayDateLabels, money, planProblems } from "./plan-view";
+import { railAnswer } from "./rail-answer";
+import { WizardHelp } from "./WizardHelp";
 import {
   ClassesStep,
   DayStep,
@@ -20,6 +25,8 @@ import {
   FullStep,
   PartyStep,
   ReviewStep,
+  ShapeStep,
+  SingleClassStep,
   SpecialStep,
   TiersStep,
   TypeStep,
@@ -54,15 +61,14 @@ export function TicketPlanWizard({
   const locale = useLocale();
   const [plan, setPlan] = useState<TicketPlan>(initialPlan);
   const [stepKey, setStepKey] = useState<PlanStep>(startStep);
-  const [helpOpen, setHelpOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const headingRef = useRef<HTMLDivElement>(null);
 
-  const steps = planSteps(plan.kind);
-  const idx = Math.max(0, steps.indexOf(stepKey));
-  const current = steps[idx];
+  const steps = planSteps(plan);
+  const current = resolvePlanStep(steps, stepKey);
+  const idx = steps.indexOf(current);
   const isLast = idx === steps.length - 1;
   const dayDates = useMemo(() => dayDateLabels(eventStartDate, 7, locale), [eventStartDate, locale]);
   const tierFields = useTierFields(plan);
@@ -86,7 +92,6 @@ export function TicketPlanWizard({
   }, [current]);
 
   const go = (step: PlanStep) => {
-    setHelpOpen(false);
     setError(null);
     setStepKey(step);
   };
@@ -181,37 +186,13 @@ export function TicketPlanWizard({
                 <span className="text-[13px] font-semibold text-brand-strong">
                   {t("stepOf", { n: idx + 1, total: steps.length })}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => setHelpOpen((v) => !v)}
-                  aria-expanded={helpOpen}
-                  className="inline-flex min-h-10 items-center gap-2 rounded-full bg-white pl-2.5 pr-3.5 text-sm font-medium text-ink ring-1 ring-inset ring-card-border hover:bg-paper cursor-pointer"
-                >
-                  <CircleHelp className="size-[18px] text-brand-strong" aria-hidden />
-                  {t("help.button")}
-                </button>
+                <WizardHelp key={current} />
               </div>
-
-              {helpOpen && (
-                <div className="flex flex-wrap items-center gap-4 rounded-xl bg-brand-soft px-4 py-4">
-                  <div className="min-w-0 flex-1 basis-64">
-                    <p className="font-bold text-ink">{t("help.title")}</p>
-                    <p className="mt-1 text-sm text-gray-700">{t("help.body")}</p>
-                  </div>
-                  <a
-                    href="https://ig.me/m/damn.dingding"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-ink px-4 text-sm font-semibold text-white hover:bg-ink/90"
-                  >
-                    <MessageCircle className="size-4" aria-hidden />
-                    {t("help.cta")}
-                  </a>
-                </div>
-              )}
 
               <div ref={headingRef} tabIndex={-1} className="outline-none">
                 {current === "type" && <TypeStep {...stepProps} />}
+                {current === "shape" && <ShapeStep {...stepProps} />}
+                {current === "price" && <SingleClassStep {...stepProps} />}
                 {current === "tiers" && <TiersStep {...stepProps} />}
                 {current === "full" && <FullStep {...stepProps} />}
                 {current === "day" && <DayStep {...stepProps} />}
@@ -258,6 +239,7 @@ export function TicketPlanWizard({
                 ) : (
                   <Button
                     type="button"
+                    disabled={current === "shape" && !isShapeAnswered(plan)}
                     onClick={() => go(steps[idx + 1])}
                     className="h-12 gap-2 bg-brand px-5 text-[15px] font-bold text-ink hover:bg-brand-hover"
                   >
@@ -281,38 +263,6 @@ export function TicketPlanWizard({
 }
 
 type Translate = ReturnType<typeof useTranslations<"ticketWizard">>;
-
-/** 步驟列每一步下面的小字（已回答的答案） */
-function railAnswer(step: PlanStep, plan: TicketPlan, t: Translate): string {
-  const count = (n: number) => t("rail.tickets", { count: n });
-  switch (step) {
-    case "type": {
-      const kind = t(`type.${plan.kind}`);
-      return plan.kind === "party" ? kind : t("summary.eventValue", { kind, days: plan.days });
-    }
-    case "tiers":
-      return plan.tiered ? t("rail.tiers", { count: plan.tiers.length }) : t("rail.singlePrice");
-    case "full":
-      return plan.full.enabled ? count(1) : t("summary.notSold");
-    case "day":
-      return plan.day.enabled ? count(plan.day.tickets.length) : t("summary.notSold");
-    case "classes":
-      return plan.classes.enabled ? count(plan.classes.tickets.length) : t("summary.notSold");
-    case "party":
-      if (plan.kind === "party") return count(plan.entry.tickets.length);
-      return plan.parties.enabled ? count(plan.parties.tickets.length) : t("summary.notSold");
-    case "special": {
-      const list = [
-        plan.pair.enabled && t("special.pairTitle"),
-        plan.early.enabled && t("special.earlyTitle"),
-        plan.coupon.enabled && t("special.couponTitle"),
-      ].filter(Boolean);
-      return list.length ? list.join("、") : t("rail.none");
-    }
-    default:
-      return "";
-  }
-}
 
 type Section = {
   id: string;
@@ -353,7 +303,8 @@ function PlanSummary({ plan, steps, idx }: { plan: TicketPlan; steps: PlanStep[]
     },
     ["type"]
   );
-  if (reached("tiers")) {
+  const single = isSingleClass(plan);
+  if (reached(single ? "price" : "tiers")) {
     add(
       plan.tiered
         ? {
@@ -369,7 +320,7 @@ function PlanSummary({ plan, steps, idx }: { plan: TicketPlan; steps: PlanStep[]
             rows: [],
             text: t("summary.singlePrice"),
           },
-      ["tiers"]
+      ["tiers", "price"]
     );
   }
   const specialRows = (main: boolean) => [
@@ -393,6 +344,20 @@ function PlanSummary({ plan, steps, idx }: { plan: TicketPlan; steps: PlanStep[]
           ],
         },
         ["party", "special"]
+      );
+    }
+  } else if (single) {
+    if (reached("price")) {
+      add(
+        {
+          id: "oneClass",
+          title: plan.groupTitles.classes,
+          dot: "bg-ink",
+          rows: plan.classes.tickets
+            .slice(0, 1)
+            .map((tk) => ({ name: name(tk.name, t("classes.untitled")), value: price(tk.prices) })),
+        },
+        ["price"]
       );
     }
   } else {
@@ -458,7 +423,7 @@ function PlanSummary({ plan, steps, idx }: { plan: TicketPlan; steps: PlanStep[]
       );
     }
   }
-  if (reached("special") && plan.coupon.enabled) {
+  if (reached(single ? "price" : "special") && plan.coupon.enabled) {
     add(
       {
         id: "coupon",

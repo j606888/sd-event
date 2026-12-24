@@ -17,7 +17,8 @@
     "publicKeyRequired": "請提供公開金鑰",
     "publishNeedsLocation": "要先設定活動地點才能發布",
     "publishNeedsBankInfo": "要先設定收款帳戶才能發布",
-    "publishNeedsTickets": "要先設定票券才能發布"
+    "publishNeedsTickets": "要先設定票券才能發布",
+    "deleteHasRegistrations": "已經有人報名，不能刪除這個活動"
   },
   "coupons": {
     "codeRequired": "請提供折扣碼 code",

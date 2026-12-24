@@ -34,7 +34,14 @@
   },
   "listRow": {
     "registered": "報名",
-    "checkedIn": "已入場"
+    "checkedIn": "已入場",
+    "menu": {
+      "moreAria": "{name} 的更多操作",
+      "delete": "刪除活動",
+      "cannotDelete": "不能刪除",
+      "hasRegistrations": "已經有 {count} 筆報名紀錄，要留著。",
+      "notAllowed": "只有活動建立者或團隊擁有者可以刪除。"
+    }
   },
   "card": {
     "onSale": "銷售中",
@@ -215,5 +222,12 @@
       "action": "上傳封面"
     },
     "publishBlocked": "還有 {count} 件事要完成才能發布"
+  },
+  "delete": {
+    "title": "刪除「{name}」？",
+    "description": "活動資料和票券設定會一起刪掉，沒辦法復原。報名連結也會失效。",
+    "confirm": "刪除活動",
+    "deleting": "刪除中…",
+    "failed": "刪除失敗，請再試一次"
   }
 }

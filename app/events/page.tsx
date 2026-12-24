@@ -4,12 +4,14 @@ import { Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import {
   EventListRow,
   getEventStatus,
   type EventStatus,
 } from "@/components/events/management/EventListRow";
+import { EventRowMenu } from "@/components/events/management/EventRowMenu";
 import { useCurrentTeam } from "@/hooks/use-current-team";
 import { useReadOnly } from "@/hooks/use-session";
 import { useTeamRole } from "@/hooks/use-team-role";
@@ -32,10 +34,13 @@ type EventItem = {
   checkedInCount?: number;
   /** 管理員才有 */
   awaitingConfirmationCount?: number;
+  registrationRecordCount?: number;
+  canDelete?: boolean;
 };
 
 export default function EventsPage() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const t = useTranslations("events.list");
   const tCommon = useTranslations("common");
   const tEvents = useTranslations("events");
@@ -170,6 +175,20 @@ export default function EventsPage() {
                       attendeeCount={event.attendeeCount ?? 0}
                       checkedInCount={event.checkedInCount ?? 0}
                       awaitingConfirmationCount={event.awaitingConfirmationCount}
+                      actions={
+                        isAdmin && !readOnly && event.registrationRecordCount !== undefined ? (
+                          <EventRowMenu
+                            eventId={event.id}
+                            title={event.title}
+                            registrationCount={event.registrationRecordCount}
+                            canDelete={event.canDelete === true}
+                            onDeleted={() => {
+                              setEvents((list) => list.filter((e) => e.id !== event.id));
+                              queryClient.invalidateQueries({ queryKey: ["events"] });
+                            }}
+                          />
+                        ) : undefined
+                      }
                     />
                   </li>
                 ))}

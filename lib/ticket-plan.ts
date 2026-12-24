@@ -11,6 +11,7 @@
  *   區塊「單堂課」    可複選
  *   區塊「Party」     可複選
  *   互斥：Full Pass ↔ Day Pass、單堂課；Full Pass 含 Party 時再加 ↔ Party
+ * 只有一堂課的 Workshop（single）：只賣 classes 的第一張票，其他答案都先忽略（改回多堂課時還在）。
  * 只有一個區塊時設為必選；多個區塊時都選填（報名 API 本來就要求至少選一張票）。
  */
 
@@ -37,6 +38,11 @@ export type PlanTicket = {
 export type TicketPlan = {
   version: typeof TICKET_PLAN_VERSION;
   kind: PlanEventKind;
+  /**
+   * Workshop 限定：true = 只有一堂課、沒有 Party，只賣一種票；false = 多堂課或有 Party。
+   * undefined = 還沒回答（這一題出現之前就存好的方案有 ids，視為 false）。
+   */
+  single?: boolean;
   /** 課程天數（純 Party 不用） */
   days: number;
   /** false = 整個報名期間同一個價格（tiers 為空） */
@@ -68,9 +74,11 @@ export type TicketPlanIds = {
   coupon?: number;
 };
 
-/** 精靈的步驟（順序即顯示順序）；純 Party 沒有 full / day / classes */
+/** 精靈的步驟（順序即顯示順序）；實際會問哪些由 planSteps() 決定 */
 export const PLAN_STEPS = [
   "type",
+  "shape",
+  "price",
   "tiers",
   "full",
   "day",
@@ -81,10 +89,36 @@ export const PLAN_STEPS = [
 ] as const;
 export type PlanStep = (typeof PLAN_STEPS)[number];
 
-export function planSteps(kind: PlanEventKind): PlanStep[] {
-  return kind === "party"
-    ? ["type", "tiers", "party", "special", "review"]
-    : [...PLAN_STEPS];
+type PlanStepInput = Pick<TicketPlan, "kind" | "days" | "single" | "ids"> & { day?: { enabled: boolean } };
+
+/** 「只有一堂課嗎」這題回答了沒（只有 Workshop 會問） */
+export function isShapeAnswered(plan: Pick<TicketPlan, "kind" | "single" | "ids">): boolean {
+  return plan.kind !== "workshop" || plan.single != null || plan.ids != null;
+}
+
+/** 只有一堂課、沒有 Party 的 Workshop */
+export function isSingleClass(plan: Pick<TicketPlan, "kind" | "single">): boolean {
+  return plan.kind === "workshop" && plan.single === true;
+}
+
+/** 依目前的答案，實際要問哪些步驟 */
+export function planSteps(plan: PlanStepInput): PlanStep[] {
+  if (plan.kind === "party") return ["type", "tiers", "party", "special", "review"];
+  if (!isShapeAnswered(plan)) return ["type", "shape", "review"];
+  if (isSingleClass(plan)) return ["type", "shape", "price", "review"];
+  const workshop = plan.kind === "workshop";
+  // 只辦一天的 Workshop 不問 Day Pass（以前就設了的還是要看得到、改得掉）
+  const asksDay = !workshop || plan.days > 1 || plan.day?.enabled === true;
+  return PLAN_STEPS.filter(
+    (s) => s !== "price" && (s !== "shape" || workshop) && (s !== "day" || asksDay)
+  );
+}
+
+/** 答案改變後目前這一步可能不用問了：退到順序上最接近的下一步 */
+export function resolvePlanStep(steps: PlanStep[], step: PlanStep): PlanStep {
+  if (steps.includes(step)) return step;
+  const at = PLAN_STEPS.indexOf(step);
+  return steps.find((s) => PLAN_STEPS.indexOf(s) > at) ?? steps[steps.length - 1];
 }
 
 // ============ 預設答案 ============
@@ -106,6 +140,7 @@ const SAMPLE = {
   full: [3000, 3500, 4000],
   day: [1800, 2000, 2200],
   entry: [400, 450, 500],
+  single: [600, 700, 800],
   classPrice: 800,
   partyPrice: 500,
 };
@@ -192,6 +227,40 @@ export function syncDayPasses(
     };
   });
   return { ...plan, day: { ...plan.day, tickets } };
+}
+
+/** 「只有一堂課」自動建立的那張票 */
+const SINGLE_KEY = "single";
+
+/**
+ * 回答「只有一堂課，而且沒有 Party 嗎」。
+ * 選「對」：那堂課就是單堂課的第一張票（沒有就建一張），跟著票價階段調價。
+ * 改成多堂課：已經存過的那張票留著當其中一堂課（id 不變，已報名的人不受影響），還沒存過的就收掉。
+ */
+export function setPlanShape(plan: TicketPlan, single: boolean, ticketName: string): TicketPlan {
+  if (single) {
+    const tickets = plan.classes.tickets.length
+      ? plan.classes.tickets
+      : [{ key: SINGLE_KEY, name: ticketName, note: "", prices: SAMPLE.single }];
+    return alignPlanPrices({
+      ...plan,
+      single: true,
+      classes: { enabled: true, tiered: true, tickets },
+      // 這個流程不問折扣碼，沒填完的代碼留著會擋住儲存
+      coupon: { ...plan.coupon, enabled: plan.coupon.enabled && plan.coupon.code.trim() !== "" },
+    });
+  }
+  if (plan.single !== true) return { ...plan, single: false };
+  const saved = plan.ids?.items[SINGLE_KEY] != null;
+  const tickets = plan.classes.tickets
+    .filter((t) => t.key !== SINGLE_KEY || saved)
+    .map((t) => (plan.days > 1 && t.day == null ? { ...t, day: 1 } : t));
+  const keep = tickets.length > 0;
+  return alignPlanPrices({
+    ...plan,
+    single: false,
+    classes: { enabled: keep, tiered: keep && plan.classes.tiered, tickets },
+  });
 }
 
 /** 新的一堂課／一場 Party（價格依目前是否分階段） */
@@ -336,6 +405,12 @@ export function compileTicketPlan(plan: TicketPlan): CompiledPlan {
     plan.entry.tickets.forEach((t) => addItem("entry", t, { tiered: true }));
     if (plan.pair.enabled) addItem("entry", plan.pair.ticket, { tiered: true, seatCount: 2 });
     if (earlyOn) addEarly("entry");
+  } else if (isSingleClass(plan)) {
+    const ticket = plan.classes.tickets[0];
+    if (ticket) {
+      addGroup("classes", "single");
+      addItem("classes", { ...ticket, day: undefined }, { tiered: plan.classes.tiered });
+    }
   } else {
     if (plan.full.enabled) {
       addGroup("full", "single");
@@ -514,7 +589,7 @@ export function parseTicketPlan(raw: unknown): TicketPlan | null {
   const tiered = bool(raw.tiered);
   if (!kind || days == null || tiered == null) return null;
 
-  if (!Array.isArray(raw.tiers)) return null;
+  if (!Array.isArray(raw.tiers) || raw.tiers.length > 6) return null;
   const tiers: PlanTier[] = [];
   for (const t of raw.tiers) {
     if (!isObj(t)) return null;
@@ -525,7 +600,7 @@ export function parseTicketPlan(raw: unknown): TicketPlan | null {
     tiers.push({ key, name, endsAt });
   }
   if (tiered) {
-    if (tiers.length < 2 || tiers.length > 6) return null;
+    if (tiers.length < 2) return null;
     // 除了最後一段，截止日都要有，而且一段比一段晚
     for (let i = 0; i < tiers.length - 1; i++) {
       if (!DATE_RE.test(tiers[i].endsAt)) return null;
@@ -611,6 +686,7 @@ export function parseTicketPlan(raw: unknown): TicketPlan | null {
   const plan: TicketPlan = {
     version: TICKET_PLAN_VERSION,
     kind,
+    ...(kind === "workshop" && typeof raw.single === "boolean" ? { single: raw.single } : {}),
     days,
     tiered,
     tiers: tiered ? tiers : [],

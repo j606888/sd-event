@@ -9,6 +9,7 @@ import { money, planBlocks, planPaths, type BlockId, type PlanPath } from "./pla
 const DOT: Record<BlockId, string> = {
   full: "bg-ink",
   entry: "bg-ink",
+  oneClass: "bg-ink",
   day: "bg-brand",
   single: "bg-gray-400",
 };
@@ -100,6 +101,8 @@ export function PlanBlocks({
         };
       case "day":
         return { title: plan.groupTitles.day, desc: t("day") };
+      case "oneClass":
+        return { title: plan.groupTitles.classes, desc: t("entry") };
       case "entry":
         return { title: plan.groupTitles.entry, desc: t("entry") };
       default:

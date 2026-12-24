@@ -15,6 +15,8 @@
   },
   "steps": {
     "type": "Event type",
+    "shape": "What you sell",
+    "price": "Prices",
     "tiers": "Price tiers",
     "full": "Full Pass",
     "day": "Day Pass",
@@ -197,7 +199,8 @@
     "blankNames": "Some tickets don't have a name yet",
     "tierDates": "Each price tier has to end after the one before it",
     "couponCode": "Discount codes can only use letters, numbers, - and _",
-    "goFix": "Fix it"
+    "goFix": "Fix it",
+    "shape": "Tell us whether it's just one class"
   },
   "blocks": {
     "full": "One ticket covers everything",
@@ -241,7 +244,8 @@
     "groupDay": "Day Pass",
     "groupClasses": "Single classes",
     "groupParties": "Parties",
-    "groupEntry": "Entry"
+    "groupEntry": "Entry",
+    "singleClass": "Class ticket"
   },
   "overview": {
     "banner": "These tickets were set up with the ticket wizard",
@@ -271,12 +275,34 @@
     "builtCoupon": "Discount code",
     "helpTitle": "Selling it some other way?",
     "helpBody": "Tell me how you'd like to sell — ",
-    "helpLink": "message @damn.dingding on Instagram"
+    "helpLink": "message @damn.dingding on Instagram",
+    "growTitle": "Adding classes or a party?",
+    "growBody": "This ticket stays as one of the classes, so people who already registered aren't affected.",
+    "growButton": "Change what you sell"
   },
   "rail": {
     "tickets": "{count, plural, one {# ticket} other {# tickets}}",
     "tiers": "{count, plural, one {# tier} other {# tiers}}, switching automatically",
     "singlePrice": "One price",
-    "none": "None"
+    "none": "None",
+    "oneClass": "Just one class",
+    "manyClasses": "Several classes or a party"
+  },
+  "shape": {
+    "title": "Is it just one class, with no party?",
+    "description": "If so, you only need to price one ticket.",
+    "one": "Yes, just one class",
+    "oneDescription": "One ticket type, no Full Pass or Day Pass to set up",
+    "many": "No, several classes or a party",
+    "manyDescription": "Set up the Full Pass, single classes and parties next",
+    "later": "You can add classes or a party later from the event's ticket settings."
+  },
+  "price": {
+    "title": "How much is the class?",
+    "description": "Prices switch automatically on each date. The last one is the door price.",
+    "tier": "Stage",
+    "until": "On sale until",
+    "noEnd": "No end date",
+    "tiered": "Raise the price in stages"
   }
 }

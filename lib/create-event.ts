@@ -1,7 +1,8 @@
 import type { EventType } from "@/lib/event-templates";
+import { planSteps, type PlanStep, type TicketPlan } from "@/lib/ticket-plan";
 
-/** 建立活動精靈的步驟（順序即顯示順序） */
-export const CREATE_STEPS = [
+/** 第一大步「活動細節」的步驟（順序即顯示順序） */
+export const DETAIL_STEPS = [
   "type",
   "title",
   "dates",
@@ -10,11 +11,32 @@ export const CREATE_STEPS = [
   "description",
   "organizer",
   "payment",
-  "tickets",
-  "review",
 ] as const;
+export type DetailStep = (typeof DETAIL_STEPS)[number];
 
-export type CreateStep = (typeof CREATE_STEPS)[number];
+/** 第二大步「票券」的步驟；活動類型前面問過了，最後一起確認，所以不含這兩步 */
+export type TicketPlanStep = Exclude<PlanStep, "type" | "review">;
+export type TicketStep = `tickets.${TicketPlanStep}`;
+
+/** 建立活動的步驟：活動細節 → 票券 → 確認 */
+export type CreateStep = DetailStep | TicketStep | "review";
+export type CreateStage = "details" | "tickets" | "review";
+
+export const isDetailStep = (step: CreateStep): step is DetailStep =>
+  (DETAIL_STEPS as readonly string[]).includes(step);
+export const isTicketStep = (step: CreateStep): step is TicketStep => step.startsWith("tickets.");
+export const toPlanStep = (step: TicketStep) => step.slice("tickets.".length) as TicketPlanStep;
+
+export function stageOf(step: CreateStep): CreateStage {
+  return isTicketStep(step) ? "tickets" : isDetailStep(step) ? "details" : "review";
+}
+
+/** 票券這一大步要問的題目，隨答案增減 */
+export function ticketSteps(plan: Pick<TicketPlan, "kind" | "days"> & Partial<TicketPlan>): TicketStep[] {
+  return planSteps(plan)
+    .filter((s): s is TicketPlanStep => s !== "type" && s !== "review")
+    .map((s): TicketStep => `tickets.${s}`);
+}
 
 /**
  * 每一步分三種：
@@ -24,7 +46,7 @@ export type CreateStep = (typeof CREATE_STEPS)[number];
  */
 export type StepKind = "required" | "publish" | "optional";
 
-export const STEP_KIND: Record<Exclude<CreateStep, "review">, StepKind> = {
+export const STEP_KIND: Record<DetailStep, StepKind> = {
   type: "required",
   title: "required",
   dates: "required",
@@ -33,16 +55,16 @@ export const STEP_KIND: Record<Exclude<CreateStep, "review">, StepKind> = {
   description: "optional",
   organizer: "optional",
   payment: "publish",
-  tickets: "publish",
 };
 
-export const PUBLISH_STEPS = ["location", "payment", "tickets"] as const satisfies CreateStep[];
-export const OPTIONAL_STEPS = ["cover", "description", "organizer"] as const satisfies CreateStep[];
+/** 發布前要補齊的項目 */
+export const PUBLISH_STEPS = ["location", "payment", "tickets"] as const;
+export type PublishItem = (typeof PUBLISH_STEPS)[number];
 
 export const TITLE_MAX_LENGTH = 60;
 
 /** 日期的常見選項；選了活動類型會先帶入對應的那個 */
-export const DATE_PRESETS = ["night", "weekend", "three"] as const;
+export const DATE_PRESETS = ["afternoon", "night", "weekend", "three"] as const;
 export type DatePreset = (typeof DATE_PRESETS)[number];
 
 export const DATE_PRESET_BY_TYPE: Record<EventType, DatePreset> = {
@@ -88,6 +110,8 @@ export function presetWeekend(startDate: string | null, today: string): string {
 export function presetRange(preset: DatePreset, saturday: string): { startAt: string; endAt: string } {
   const sunday = addDays(saturday, 1);
   switch (preset) {
+    case "afternoon":
+      return { startAt: `${saturday}T14:00`, endAt: `${saturday}T16:00` };
     case "night":
       return { startAt: `${saturday}T20:00`, endAt: `${sunday}T00:00` };
     case "weekend":

@@ -4,14 +4,23 @@
     "leave": "離開建立活動",
     "leaveConfirm": "還沒存的內容會不見，確定要離開嗎？",
     "saveDraft": "存成草稿",
-    "preview": "預覽報名頁",
-    "progress": "{n} / {total} · {step}"
+    "preview": "預覽報名頁"
   },
   "rail": {
     "label": "建立步驟",
     "filling": "正在填",
     "later": "之後再填",
-    "notYet": "還沒到"
+    "notYet": "還沒到",
+    "stageProgress": "第 {n} 步，共 {total} 步",
+    "stageDone": "已完成",
+    "stageLater": "{count} 項之後再填",
+    "ticketsFirst": "先回答一題",
+    "ticketsTodo": "填完活動細節就到這",
+    "ticketsPartial": "還沒設定完",
+    "reviewTodo": "兩大步都完成後",
+    "reviewNow": "最後看一次",
+    "moreSteps": "後面的題目，看這題怎麼答",
+    "drawerTitle": "全部步驟"
   },
   "steps": {
     "type": "活動類型",
@@ -22,10 +31,8 @@
     "description": "活動介紹",
     "organizer": "主辦單位",
     "payment": "收款方式",
-    "tickets": "票券",
-    "review": "完成"
+    "review": "確認並建立"
   },
-  "stepOf": "步驟 {n} / {total}",
   "kind": {
     "required": "必填",
     "publish": "可之後再填 · 發布前要補",
@@ -39,7 +46,9 @@
     "publish": "發布活動",
     "saving": "儲存中…",
     "publishing": "發布中…",
-    "publishHint": "還有 {count} 項要完成才能發布"
+    "publishHint": "還有 {count} 項要完成才能發布",
+    "nextPlain": "下一步",
+    "nextTickets": "下一大步：設定票券"
   },
   "type": {
     "title": "要辦什麼樣的活動？",
@@ -53,7 +62,7 @@
       },
       "Workshop": {
         "title": "Workshop",
-        "description": "有課程，晚上通常接 Party"
+        "description": "有課程，可以只開一堂"
       },
       "Festival": {
         "title": "Festival",
@@ -89,6 +98,7 @@
     "description": "台灣時間。選一個常見的，再微調就好。",
     "presetsLabel": "常見的時間",
     "presets": {
+      "afternoon": "單日下午 14:00–16:00",
       "night": "單晚 Party 20:00–24:00",
       "weekend": "週末兩天（六日）",
       "three": "三天（五～日）"
@@ -167,27 +177,17 @@
     "addLinePayeeDescription": "名稱、LINE ID 或加好友連結",
     "skipped": "這一步先跳過了。發布前要設定收款帳戶，不然報名者不知道要匯到哪裡。"
   },
-  "tickets": {
-    "title": "要賣哪些票？",
-    "description": "用售票精靈一問一答設定 Full Pass、Day Pass、單堂課和早鳥價，大約 2 分鐘。",
-    "emptyTitle": "還沒有票券",
-    "emptyDescription": "已依「{type}」和日期帶好預設答案，你只要確認價格。",
-    "start": "開始售票精靈",
-    "doneTitle": "已設定 {count} 種票",
-    "edit": "修改",
-    "from": "{price} 起",
-    "editLater": "建立之後，在活動的「票券設定」也能隨時回來改。",
-    "skipped": "這一步先跳過了。發布前要設定票券，報名者才有票可以買。"
-  },
   "review": {
     "readyTitle": "都準備好了",
-    "readyDescription": "可以直接發布，或先存成草稿給團隊看過。",
+    "readyDescription": "按下「發布活動」，活動和票券會一起建立。也可以先存成草稿給團隊看過。",
     "missingTitle": "差一點就能發布了",
     "missingDescription": "可以先存成草稿，等場地、帳戶這些確定了再回來補。",
     "missingHeading": "發布前還要完成",
-    "doneHeading": "已完成",
-    "optionalHeading": "選填，之後隨時可以補",
-    "fill": "去填"
+    "fill": "去填",
+    "edit": "修改",
+    "editAria": "修改{stage}",
+    "later": "之後再填",
+    "empty": "沒有填"
   },
   "answers": {
     "cover": "已選圖片",
@@ -211,5 +211,22 @@
     "saveFailed": "儲存失敗，請再試一次",
     "ticketsFailed": "活動已經存好了，但票券沒存成功，請再按一次",
     "publishFailed": "活動已經存成草稿，但沒有發布成功，請再按一次"
+  },
+  "stages": {
+    "details": "活動細節",
+    "tickets": "票券",
+    "review": "確認並建立"
+  },
+  "stageStep": "{stage} {n} / {total}",
+  "mobile": {
+    "details": "第一大步：活動細節 {n} / {total}",
+    "tickets": "第二大步：票券 {n} / {total}",
+    "ticketsStart": "第二大步：票券",
+    "review": "最後確認",
+    "showAll": "看全部步驟"
+  },
+  "ticketStage": {
+    "from": "{price} 起",
+    "incompleteConfirm": "票券還沒設定完，這部分不會存進草稿。要先存其他內容嗎？"
   }
 }
