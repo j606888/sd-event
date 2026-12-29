@@ -10,7 +10,11 @@ import { cn } from "@/lib/utils";
 import type { Registration } from "@/types/registration";
 
 type CheckInSheetProps = {
-  registration: Registration;
+  /** 名單搜尋與掃 QR Code 共用，只取兩邊都有的欄位 */
+  registration: Pick<
+    Registration,
+    "contactName" | "totalAmount" | "paymentStatus" | "itemSummary" | "attendees"
+  >;
   /** 管理員為 true：看得到金額，也能順手確認收款 */
   canManage: boolean;
   onClose: () => void;
@@ -21,7 +25,7 @@ type CheckInSheetProps = {
 
 /**
  * 入場前的最後確認：是誰、幾個人、要不要收錢。
- * 名單上按「入場」只會打開這裡，按了「確定入場」才真的寫入。
+ * 名單上按「入場」、或掃到 QR Code 都只會打開這裡，按了「確定入場」才真的寫入。
  * 開一筆就掛載一次（呼叫端給 key），勾選狀態不會留到下一個人。
  */
 export function CheckInSheet({

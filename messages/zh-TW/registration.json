@@ -99,6 +99,10 @@
       "title": "尚未確認收款",
       "description": "這筆報名的款項還沒確認。仍要讓參與者入場嗎？",
       "confirm": "仍要入場"
+    },
+    "checkInDrawer": {
+      "title": "確定要入場嗎？",
+      "description": "確認是本人後再按。按錯了可以取消入場。"
     }
   },
   "refund": {
@@ -120,15 +124,12 @@
     "loadFailed": "無法載入報名資料",
     "wrongEvent": "此 QR code 不屬於當前活動",
     "invalidData": "無效的報名資料",
-    "checkInFailed": "檢查入場失敗",
-    "attendeeFallback": "參加者",
     "invalidQr": "無效的 QR code",
     "cameraFailed": "無法啟動相機，請確認已授予相機權限",
     "retry": "重試",
     "aimHint": "請將 QR code 對準相機",
     "walkIn": "現場報名",
     "backToScanner": "返回 QR Code 掃描",
-    "unpaidConfirm": "此報名付款尚未確認，仍要讓此參與者入場嗎？",
     "people": "{count}人",
     "peopleWithAmount": "{count}人 · NT ${amount}",
     "allCheckedIn": "已全員入場",
@@ -136,7 +137,8 @@
     "attendeesHeading": "參與者",
     "invalidEventId": "無效的活動 ID",
     "readOnlyTitle": "模擬檢視為唯讀模式",
-    "readOnlyBody": "無法使用掃碼報到功能"
+    "readOnlyBody": "無法使用掃碼報到功能",
+    "next": "掃下一位"
   },
   "form": {
     "attendeesHeading": "參加者",
