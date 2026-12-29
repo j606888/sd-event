@@ -3,6 +3,7 @@ import {
   checkInSummary,
   paymentSummary,
   roleDistribution,
+  roleRatio,
   type PaymentAmountTotals,
   type PaymentCounts,
 } from "./event-stats-summary";
@@ -126,5 +127,19 @@ describe("paymentSummary", () => {
     expect(s.collectedPct).toBe(0);
     expect(s.expectedTotal).toBe(9000);
     expect(s.rows.find((r) => r.key === "pending")?.pct).toBe(100);
+  });
+});
+
+describe("roleRatio", () => {
+  it("少的那邊當 1，最多一位小數", () => {
+    expect(roleRatio(11, 21)).toBe("1 : 1.9");
+    expect(roleRatio(4, 8)).toBe("1 : 2");
+    expect(roleRatio(9, 6)).toBe("1.5 : 1");
+    expect(roleRatio(5, 5)).toBe("1 : 1");
+  });
+
+  it("其中一邊沒人時沒有比數", () => {
+    expect(roleRatio(0, 3)).toBeNull();
+    expect(roleRatio(3, 0)).toBeNull();
   });
 });

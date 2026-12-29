@@ -25,6 +25,13 @@ What it does well, and why each piece exists:
 - **Leader / Follower stats** — every attendee has a dance role, which organizers need for balance.
 - **Payment tracking** (`pending → reported → confirmed | rejected`) — attendees upload a transfer
   screenshot at `/report-payment/[registrationKey]`; organizers confirm and an email goes out.
+- **Two daily tabs on the event page** — 報名狀況 (`registrations`: who signed up, payment status) and
+  驗票入場 (`door`, `components/events/door/`: search by name/email/phone, scan, walk-in, check in). The page
+  opens on 驗票入場 on the event day (`lib/event-day.ts`) and always for staff. Tapping 入場 only opens
+  `CheckInSheet`; nothing is written until 確定入場. Brand colour is reserved for things you can tap — never
+  use it as the background of an info number.
+- **Ticket settings are read-first** — existing tickets open in `TicketSummary`; the full editor sits behind
+  進階設定.
 - **QR check-in** — the standout feature at the door. Attendees show a QR voucher; staff scan it at
   `/events/[eventId]/scan` and mark each attendee checked in, replacing the printed paper list.
 - **On-site (walk-in / cash) registration** — organizers can register someone who shows up at the

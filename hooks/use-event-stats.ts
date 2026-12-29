@@ -10,6 +10,8 @@ import type {
 
 export type EventStatsData = {
   roleCounts: RoleCounts;
+  /** 已入場的人各角色幾位 */
+  checkedInRoleCounts: RoleCounts;
   totalAttendees: number;
   checkedInCount: number;
   /** 已退款的筆數；這些報名不算進上面的人數與入場 */
@@ -24,6 +26,7 @@ export type EventStatsData = {
     name: string;
     amount: number;
     attendeeCount: number;
+    roleCounts: RoleCounts;
     revenue: number;
   }>;
   /** 折扣碼折抵總額，用來把項目統計（折扣前）與款項（折扣後）對起來。 */

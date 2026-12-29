@@ -194,5 +194,20 @@
     "scheduleClear": "Clear",
     "scheduleIncomplete": "Please fill in the date, start time and end time",
     "scheduleEndBeforeStart": "End time must be after the start time"
+  },
+  "summary": {
+    "tiersTitle": "When prices change",
+    "singlePrice": "One price, no tiers.",
+    "notOnSale": "Not sold",
+    "editAria": "Edit “{name}”",
+    "editRule": "Edit rule",
+    "conflicts": "Can't be combined with “{titles}”",
+    "groupName": "Section name",
+    "advanced": "Advanced settings",
+    "advancedHint": "Coupon codes, ticket groups and exclusion rules",
+    "rerun": "Rebuild tickets with the guided setup",
+    "rerunHint": "Replaces current tickets. Tickets already sold are taken off sale and keep their records.",
+    "advancedBar": "You are in advanced settings. Changes save automatically.",
+    "back": "Back to ticket overview"
   }
 }

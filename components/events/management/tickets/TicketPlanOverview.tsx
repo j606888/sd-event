@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleHelp, ListChecks, Pencil } from "lucide-react";
+import { CircleHelp, Pencil } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { compileTicketPlan, isSingleClass, type PlanStep, type TicketPlan } from "@/lib/ticket-plan";
@@ -11,6 +11,9 @@ import { currentTierIndex, planPaths, shortDate } from "./wizard/plan-view";
 import { useTierFields } from "./wizard/WizardSteps";
 
 const TIMELINE_TONES = ["bg-brand-strong text-white", "bg-brand text-ink", "bg-brand-soft text-ink"];
+
+const BOTTOM_LINK =
+  "min-h-11 cursor-pointer text-sm font-semibold text-brand-strong underline-offset-4 hover:underline";
 
 /**
  * 用精靈建立的票券在後台的樣子：照精靈的步驟分段呈現，每段「修改」回到那一步。
@@ -65,23 +68,7 @@ export function TicketPlanOverview({
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl bg-brand-soft px-5 py-4">
-        <ListChecks className="size-6 shrink-0 text-brand-strong" aria-hidden />
-        <div className="min-w-0 flex-1 basis-72">
-          <p className="font-bold text-ink">{t("banner")}</p>
-          <p className="mt-0.5 text-sm text-gray-700">
-            {mode === "create" ? t("createHint") : t("bannerHint")}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" onClick={onRerun} className="h-11 bg-white">
-            {t("rerun")}
-          </Button>
-          <Button type="button" variant="ghost" onClick={onAdvanced} className="h-11 text-brand-strong">
-            {t("advanced")}
-          </Button>
-        </div>
-      </div>
+      {mode === "create" && <p className="text-sm text-muted-ink">{t("createHint")}</p>}
 
       <div className="flex flex-wrap items-start gap-5">
         <section className="surface-card min-w-0 flex-[999_1_36rem] px-4 py-5 sm:px-6">
@@ -223,6 +210,16 @@ export function TicketPlanOverview({
             </div>
           </section>
         </aside>
+      </div>
+
+      {/* 已經設好的方案平常只會改其中一段，重來與進階放最下面，不搶版面 */}
+      <div className="flex flex-wrap gap-x-5">
+        <button type="button" onClick={onAdvanced} className={BOTTOM_LINK}>
+          {t("advanced")}
+        </button>
+        <button type="button" onClick={onRerun} className={BOTTOM_LINK}>
+          {t("rerun")}
+        </button>
       </div>
     </div>
   );

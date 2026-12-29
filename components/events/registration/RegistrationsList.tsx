@@ -1,13 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Search, SlidersHorizontal, X, QrCode, Download, UserPlus } from "lucide-react";
+import { Search, SlidersHorizontal, X, Download, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Drawer } from "@/components/ui/drawer";
 import { Skeleton } from "@/components/ui/skeleton";
-import { UndoToast } from "@/components/ui/undo-toast";
 import {
   PAYMENT_OPTIONS,
   CHECK_IN_OPTIONS,
@@ -19,16 +17,14 @@ import {
   type CouponFilter,
   type PurchaseItemFilter,
 } from "@/lib/registration-list-filters";
+import type { PaymentCounts } from "@/lib/event-stats-summary";
 import { useReadOnly } from "@/hooks/use-session";
 import {
-  useCheckIn,
-  useUndoCheckIn,
   useUpdateRegistration,
   type PurchaseItemOption,
 } from "@/hooks/use-registrations";
 import { cn } from "@/lib/utils";
-import { ConfirmActionDrawer } from "./ConfirmActionDrawer";
-import { RegistrationRow, type RowAction } from "./RegistrationRow";
+import { RegistrationRow } from "./RegistrationRow";
 import type { Registration } from "@/types/registration";
 
 type RegistrationsListProps = {
@@ -54,6 +50,8 @@ type RegistrationsListProps = {
   purchaseItemOptions: PurchaseItemOption[];
   /** 符合目前搜尋與篩選的總筆數（跨頁） */
   matchedTotal: number;
+  /** 各付款狀態的筆數；驗票人員拿不到，不給就只顯示名稱 */
+  paymentCounts?: PaymentCounts;
   isLoading?: boolean;
   onWalkIn: () => void;
   /** 管理員才有；不給就不顯示匯出 */
@@ -90,24 +88,8 @@ function FilterPills<T extends string | number>({
   );
 }
 
-/**
- * 搜尋框下方的快速篩選：門口與對帳最常切的幾種，一點就到。
- * 每個都是「付款 + 入場」兩個篩選的固定組合；其餘條件留在篩選抽屜。
- */
-const QUICK_FILTERS: {
-  /** 也是翻譯 key：events.registrations.quick.<id> */
-  id: "all" | "reported" | "pending" | "notCheckedIn" | "checkedIn";
-  payment: PaymentFilter;
-  checkIn: CheckInFilter;
-}[] = [
-  { id: "all", payment: "all", checkIn: "all" },
-  { id: "reported", payment: "reported", checkIn: "all" },
-  { id: "pending", payment: "pending", checkIn: "all" },
-  { id: "notCheckedIn", payment: "all", checkIn: "not_all" },
-  { id: "checkedIn", payment: "all", checkIn: "all_entered" },
-];
-
-type UndoState = { key: number; name: string; attendeeIds: number[] };
+/** 付款狀況四格：對帳最常切的幾種，固定並排，手機也不用左右滑。 */
+const PAYMENT_CELLS = ["all", "reported", "pending", "confirmed"] as const satisfies readonly PaymentFilter[];
 
 export function RegistrationsList({
   eventId,
@@ -129,6 +111,7 @@ export function RegistrationsList({
   onPurchaseItemFilterChange,
   purchaseItemOptions,
   matchedTotal,
+  paymentCounts,
   isLoading = false,
   onWalkIn,
   onExportCsv,
@@ -141,15 +124,9 @@ export function RegistrationsList({
   const searchRef = useRef<HTMLInputElement>(null);
 
   const updateRegistration = useUpdateRegistration(eventId);
-  const checkIn = useCheckIn(eventId);
-  const undoCheckIn = useUndoCheckIn(eventId);
 
   const [busyId, setBusyId] = useState<number | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
-  /** 款項未確認就要入場的那一筆，等使用者在警告裡確認 */
-  const [unpaidCheckIn, setUnpaidCheckIn] = useState<Registration | null>(null);
-  const [undo, setUndo] = useState<UndoState | null>(null);
-  const dismissUndo = useCallback(() => setUndo(null), []);
 
   // 桌機一進來就能直接打字找人；手機不自動聚焦，免得鍵盤彈出來蓋住名單
   useEffect(() => {
@@ -158,68 +135,26 @@ export function RegistrationsList({
     }
   }, []);
 
-  const runCheckIn = async (reg: Registration) => {
-    const targets = reg.attendees.filter((a) => !a.checkedIn).map((a) => a.id);
+  const confirmPayment = async (reg: Registration) => {
     setActionError(null);
     setBusyId(reg.id);
-    const done: number[] = [];
     try {
-      // 一筆報名通常 1–4 人，依序送即可（與明細頁相同作法）
-      for (const id of targets) {
-        await checkIn.mutateAsync(id);
-        done.push(id);
-      }
+      await updateRegistration.mutateAsync({
+        registrationId: reg.id,
+        patch: { paymentStatus: "confirmed" },
+      });
     } catch (e) {
-      setActionError(e instanceof Error ? e.message : t("checkInFailed"));
+      setActionError(e instanceof Error ? e.message : t("confirmPaymentFailed"));
     } finally {
       setBusyId(null);
-      if (done.length > 0) {
-        setUndo({ key: Date.now(), name: reg.contactName, attendeeIds: done });
-      }
     }
   };
 
-  const handleAction = async (reg: Registration, action: RowAction) => {
-    if (action.kind === "check_in") {
-      await runCheckIn(reg);
-    } else if (action.kind === "check_in_unpaid") {
-      setUnpaidCheckIn(reg);
-    } else if (action.kind === "confirm_payment") {
-      setActionError(null);
-      setBusyId(reg.id);
-      try {
-        await updateRegistration.mutateAsync({
-          registrationId: reg.id,
-          patch: { paymentStatus: "confirmed" },
-        });
-      } catch (e) {
-        setActionError(e instanceof Error ? e.message : t("confirmPaymentFailed"));
-      } finally {
-        setBusyId(null);
-      }
-    }
-  };
-
-  const handleUndo = async () => {
-    if (!undo) return;
-    const { attendeeIds } = undo;
-    setUndo(null);
-    setActionError(null);
-    try {
-      for (const id of attendeeIds) {
-        await undoCheckIn.mutateAsync(id);
-      }
-    } catch (e) {
-      setActionError(e instanceof Error ? e.message : t("undoCheckInFailed"));
-    }
-  };
-
-  // 快速篩選已經涵蓋付款與入場，徽章只數抽屜裡才看得到的條件
-  const quickFilterActive = QUICK_FILTERS.some(
-    (q) => q.payment === paymentFilter && q.checkIn === checkInFilter
-  );
+  // 四格已經涵蓋的付款狀態不算，徽章只數抽屜裡才看得到的條件
+  const inCells = (PAYMENT_CELLS as readonly PaymentFilter[]).includes(paymentFilter);
   const drawerFilterCount =
-    (quickFilterActive ? 0 : 1) +
+    (inCells ? 0 : 1) +
+    (checkInFilter !== "all" ? 1 : 0) +
     (hiddenFilter !== "non_hidden" ? 1 : 0) +
     (couponFilter !== "all" ? 1 : 0) +
     (purchaseItemFilter !== "all" ? 1 : 0);
@@ -249,6 +184,20 @@ export function RegistrationsList({
       ? null
       : purchaseItemOptions.find((item) => item.id === purchaseItemFilter)?.name ?? null;
 
+  // stats 的 pending 含「已拒絕」，但篩選「未付款」只列 pending；被退回的人仍欠款，數字以統計為準
+  const cellCount = (key: (typeof PAYMENT_CELLS)[number]) =>
+    !paymentCounts
+      ? null
+      : key === "all"
+        ? paymentCounts.confirmed + paymentCounts.reported + paymentCounts.pending
+        : paymentCounts[key];
+  const activeCheckInLabel =
+    checkInFilter === "all"
+      ? null
+      : checkInFilter === "not_all"
+        ? t("filters.checkIn.notAll")
+        : checkInOptions.find((o) => o.value === checkInFilter)?.label ?? null;
+
   const hasQuery =
     searchQuery.trim().length > 0 ||
     paymentFilter !== "all" ||
@@ -259,9 +208,34 @@ export function RegistrationsList({
 
   return (
     <div className="space-y-3">
-      {/* 搜尋：這一頁最重要的東西，所以最大 */}
-      <div className="flex gap-2">
-        <label className="flex h-14 min-w-0 flex-1 items-center gap-3 rounded-2xl border-2 border-brand bg-white px-4 focus-within:ring-4 focus-within:ring-brand/25">
+      <div className="grid grid-cols-4 gap-2" role="group" aria-label={t("paymentCellsAria")}>
+        {PAYMENT_CELLS.map((key) => {
+          const active = paymentFilter === key;
+          const n = cellCount(key);
+          return (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={active}
+              onClick={() => onPaymentFilterChange(key)}
+              className={cn(
+                "flex min-h-14 cursor-pointer flex-col items-center justify-center rounded-xl border px-1 py-1.5 transition-colors sm:min-h-12 sm:flex-row sm:gap-2",
+                active ? "border-ink bg-ink text-white" : "border-card-border bg-white text-ink hover:border-ink"
+              )}
+            >
+              {n != null && (
+                <span className="font-display text-lg leading-tight font-bold tabular-nums">{n}</span>
+              )}
+              <span className={cn("text-center text-[13px] leading-tight", !active && "text-muted-ink")}>
+                {t(`paymentCells.${key}`)}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="flex items-center gap-2">
+        <label className="flex h-12 min-w-0 flex-1 items-center gap-3 rounded-xl border border-card-border bg-white pl-3.5 pr-1 focus-within:border-ink focus-within:ring-4 focus-within:ring-brand/25">
           <Search className="size-5 shrink-0 text-ink" strokeWidth={2.2} />
           <input
             ref={searchRef}
@@ -272,7 +246,7 @@ export function RegistrationsList({
             placeholder={t("searchPlaceholder")}
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            className="h-full min-w-0 flex-1 bg-transparent text-[17px] text-ink outline-none placeholder:text-gray-400 [&::-webkit-search-cancel-button]:hidden"
+            className="h-full min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-gray-500 [&::-webkit-search-cancel-button]:hidden"
           />
           {searchQuery.length > 0 ? (
             <button
@@ -282,53 +256,18 @@ export function RegistrationsList({
                 searchRef.current?.focus();
               }}
               aria-label={t("clearSearch")}
-              className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted-ink hover:bg-field hover:text-ink"
+              className="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted-ink hover:bg-field hover:text-ink"
             >
               <X className="size-4" />
             </button>
           ) : (
             !isLoading && (
-              <span className="hidden shrink-0 text-xs text-muted-ink tabular-nums sm:inline">
+              <span className="hidden shrink-0 pr-2.5 text-xs text-muted-ink tabular-nums sm:inline">
                 {t("matchedTotal", { count: matchedTotal })}
               </span>
             )
           )}
         </label>
-        <Link
-          href={`/events/${eventId}/scan`}
-          aria-label={t("scanAria")}
-          className="flex h-14 shrink-0 items-center gap-2 rounded-2xl border border-gray-300 bg-white px-4 text-sm font-medium text-ink transition-colors hover:border-ink"
-        >
-          <QrCode className="size-5" />
-          <span className="hidden sm:inline">{t("scan")}</span>
-        </Link>
-      </div>
-
-      {/* 快速篩選 + 次要工具 */}
-      <div className="flex items-center gap-2">
-        <div className="flex min-w-0 flex-1 gap-2 overflow-x-auto [scrollbar-width:none] sm:flex-wrap">
-          {QUICK_FILTERS.map((q) => {
-            const active = q.payment === paymentFilter && q.checkIn === checkInFilter;
-            return (
-              <button
-                key={q.id}
-                type="button"
-                onClick={() => {
-                  onPaymentFilterChange(q.payment);
-                  onCheckInFilterChange(q.checkIn);
-                }}
-                className={cn(
-                  "h-10 shrink-0 cursor-pointer rounded-full border px-4 text-sm font-medium transition-colors",
-                  active
-                    ? "border-brand bg-brand font-bold text-ink"
-                    : "border-gray-300 bg-white text-muted-ink hover:border-ink hover:text-ink"
-                )}
-              >
-                {t(`quick.${q.id}`)}
-              </button>
-            );
-          })}
-        </div>
         {onExportCsv && (
           <Button
             type="button"
@@ -336,7 +275,7 @@ export function RegistrationsList({
             onClick={onExportCsv}
             disabled={registrations.length === 0}
             aria-label={t("exportAria")}
-            className="hidden h-10 shrink-0 gap-1.5 rounded-full px-3.5 sm:inline-flex"
+            className="hidden h-12 shrink-0 gap-1.5 rounded-xl px-3.5 sm:inline-flex"
           >
             <Download className="size-4" />
             <span>{tCommon("export")}</span>
@@ -348,7 +287,7 @@ export function RegistrationsList({
             variant="outline"
             onClick={() => setFilterOpen(true)}
             aria-label={t("moreFilters")}
-            className="size-10 rounded-full p-0"
+            className="size-12 rounded-xl p-0"
           >
             <SlidersHorizontal className="size-4" />
           </Button>
@@ -359,6 +298,24 @@ export function RegistrationsList({
           )}
         </div>
       </div>
+
+      {/* 從統計頁跳過來時看得出目前只列了哪些人 */}
+      {activeCheckInLabel && (
+        <div className="flex items-center gap-2 text-sm text-gray-500">
+          <span>{t("filterDrawer.checkIn")}</span>
+          <span className="inline-flex items-center gap-1 rounded-full bg-brand-soft py-1 pr-1.5 pl-3 text-xs font-medium text-brand-strong">
+            <span>{activeCheckInLabel}</span>
+            <button
+              type="button"
+              onClick={() => onCheckInFilterChange("all")}
+              className="cursor-pointer rounded-full p-0.5 hover:bg-brand/30"
+              aria-label={t("clearCheckInFilter")}
+            >
+              <X className="size-3.5" />
+            </button>
+          </span>
+        </div>
+      )}
 
       {/* 項目篩選生效時明確標示，從統計頁跳過來才看得出目前在看哪個項目 */}
       {activeItemName && (
@@ -483,42 +440,10 @@ export function RegistrationsList({
               busy={busyId === reg.id}
               disabled={readOnly}
               onSelect={() => onSelect(reg.id)}
-              onAction={(action) => void handleAction(reg, action)}
+              onConfirmPayment={() => void confirmPayment(reg)}
             />
           ))}
         </div>
-      )}
-
-      {/* 款項未確認就要放人進場：沿用明細頁的確認，不動付款狀態 */}
-      <ConfirmActionDrawer
-        open={unpaidCheckIn !== null}
-        onClose={() => setUnpaidCheckIn(null)}
-        title={t("unpaidTitle")}
-        description={t("unpaidDescription")}
-        summary={
-          unpaidCheckIn && (
-            <span className="text-gray-600">
-              {t("unpaidSummary", {
-                name: unpaidCheckIn.contactName,
-                count: unpaidCheckIn.attendees.filter((a) => !a.checkedIn).length,
-              })}
-            </span>
-          )
-        }
-        confirmLabel={t("unpaidConfirm")}
-        pendingLabel={tCommon("processing")}
-        onConfirm={async () => {
-          if (unpaidCheckIn) await runCheckIn(unpaidCheckIn);
-        }}
-      />
-
-      {undo && (
-        <UndoToast
-          key={undo.key}
-          message={t("checkedInToast", { name: undo.name })}
-          onUndo={() => void handleUndo()}
-          onDismiss={dismissUndo}
-        />
       )}
     </div>
   );

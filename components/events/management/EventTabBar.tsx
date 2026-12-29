@@ -1,9 +1,9 @@
 "use client";
 
 import {
-  Search,
+  List,
   ChartColumn,
-  UserPlus,
+  TicketCheck,
   SlidersHorizontal,
   type LucideIcon,
 } from "lucide-react";
@@ -17,8 +17,12 @@ type EventTabBarProps = {
   registrationCount: number;
   /** 可見分頁；預設全部。驗票人員只拿到 STAFF_TAB_IDS */
   tabIds?: readonly EventTabId[];
-  /** 手機底部導覽列的「現場報名」；不給就不顯示 */
-  onWalkIn?: () => void;
+};
+
+const DAILY_ICONS: Partial<Record<EventTabId, LucideIcon>> = {
+  registrations: List,
+  door: TicketCheck,
+  stats: ChartColumn,
 };
 
 const isSettingsTab = (id: EventTabId) => (SETTINGS_TAB_IDS as readonly string[]).includes(id);
@@ -26,14 +30,13 @@ const isSettingsTab = (id: EventTabId) => (SETTINGS_TAB_IDS as readonly string[]
 /**
  * 活動管理頁分頁導覽：
  * - sm 以上：上方水平分頁，日常分頁靠左、設定分頁靠右自成一組
- * - 手機：固定底部導覽列（報名者／統計／現場報名／活動設定），設定內再用小分頁切換
+ * - 手機：固定底部導覽列（報名狀況／驗票入場／統計／活動設定），設定內再用小分頁切換
  */
 export function EventTabBar({
   activeTab,
   onSelect,
   registrationCount,
   tabIds,
-  onWalkIn,
 }: EventTabBarProps) {
   const t = useTranslations("events");
   const tabs = EVENT_TABS.filter((tab) => !tabIds || tabIds.includes(tab.id));
@@ -95,11 +98,15 @@ export function EventTabBar({
         active ? "text-ink" : "text-muted-ink"
       )}
     >
-      <Icon
-        className={cn("size-[22px]", active && "text-brand-strong")}
-        strokeWidth={active ? 2.2 : 1.8}
-      />
-      <span className={cn("text-[11px] leading-tight", active && "font-bold")}>{label}</span>
+      <span
+        className={cn(
+          "flex h-[26px] w-13 items-center justify-center rounded-full",
+          active && "bg-brand-soft text-brand-strong"
+        )}
+      >
+        <Icon className="size-5" strokeWidth={active ? 2.2 : 1.8} />
+      </span>
+      <span className={cn("text-xs leading-tight", active && "font-bold")}>{label}</span>
     </button>
   );
 
@@ -146,20 +153,12 @@ export function EventTabBar({
         {dailyTabs.map((tab) =>
           mobileItem({
             key: tab.id,
-            icon: tab.id === "registrations" ? Search : ChartColumn,
+            icon: DAILY_ICONS[tab.id] ?? List,
             label: t(`tabs.${tab.id}`),
             active: activeTab === tab.id,
             onClick: () => onSelect(tab.id),
           })
         )}
-        {onWalkIn &&
-          mobileItem({
-            key: "walk-in",
-            icon: UserPlus,
-            label: t("tabBar.walkIn"),
-            active: false,
-            onClick: onWalkIn,
-          })}
         {settingsTabs.length > 0 &&
           mobileItem({
             key: "settings",

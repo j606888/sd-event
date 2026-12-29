@@ -29,10 +29,10 @@ import type {
   UseEventFormReturn,
 } from "@/hooks/use-event-form";
 
-const groupKeyOf = (group: PurchaseItemGroupDraft, groupIndex: number) =>
+export const groupKeyOf = (group: PurchaseItemGroupDraft, groupIndex: number) =>
   group.id != null ? `id-${group.id}` : `draft-${groupIndex}`;
 
-const itemGroupKey = (item: PurchaseItemDraft) => {
+export const itemGroupKey = (item: PurchaseItemDraft) => {
   if (item.groupId != null) return `id-${item.groupId}`;
   if (item.groupDraftIndex != null) return `draft-${item.groupDraftIndex}`;
   return null;
@@ -52,7 +52,7 @@ type RuleKey =
   | "multiple-required"
   | "multiple-optional";
 
-const RULE_OPTIONS: {
+export const RULE_OPTIONS: {
   value: RuleKey;
   labelKey: "singleRequired" | "singleOptional" | "multipleRequired" | "multipleOptional";
 }[] = [
@@ -62,10 +62,10 @@ const RULE_OPTIONS: {
   { value: "multiple-optional", labelKey: "multipleOptional" },
 ];
 
-const ruleKeyOf = (group: PurchaseItemGroupDraft): RuleKey =>
+export const ruleKeyOf = (group: PurchaseItemGroupDraft): RuleKey =>
   `${group.selectionMode}-${group.required ? "required" : "optional"}` as RuleKey;
 
-const parseRuleKey = (
+export const parseRuleKey = (
   key: RuleKey
 ): { selectionMode: "single" | "multiple"; required: boolean } => {
   const [mode, req] = key.split("-");

@@ -64,14 +64,14 @@
     "pageOf": "第 {page} / {total} 頁"
   },
   "tabs": {
-    "registrations": "報名者",
+    "registrations": "報名狀況",
+    "door": "驗票入場",
     "stats": "統計",
     "tickets": "票券設定",
     "basic": "基本資訊"
   },
   "tabBar": {
     "settings": "活動設定",
-    "walkIn": "現場報名",
     "navLabel": "活動管理分頁"
   },
   "stats": {
@@ -102,7 +102,8 @@
     "itemsEmpty": "尚無報名項目資料",
     "itemsSubtotal": "項目小計",
     "couponDiscount": "折扣碼折抵",
-    "netDue": "折抵後應收"
+    "netDue": "折抵後應收",
+    "notSureCount": "另有 {count} 人還沒確定角色"
   },
   "strip": {
     "headcount": "報名人數",
@@ -121,19 +122,10 @@
     "searchPlaceholder": "輸入姓名、電話或 Email 找人",
     "clearSearch": "清除搜尋",
     "matchedTotal": "共 {count} 筆",
-    "scanAria": "掃描 QR Code",
-    "scan": "掃 QR",
     "exportAria": "匯出 CSV",
     "moreFilters": "更多篩選條件",
     "itemFilterLabel": "報名項目",
     "clearItemFilter": "清除報名項目篩選",
-    "quick": {
-      "all": "全部",
-      "reported": "待確認收款",
-      "pending": "未付款",
-      "notCheckedIn": "未入場",
-      "checkedIn": "已入場"
-    },
     "filterDrawer": {
       "title": "篩選條件",
       "payment": "狀態",
@@ -155,7 +147,8 @@
         "all": "全部",
         "none": "未入場",
         "partial": "部分入場",
-        "allEntered": "已全部入場"
+        "allEntered": "已全部入場",
+        "notAll": "還沒全部入場"
       },
       "hidden": {
         "nonHidden": "未隱藏",
@@ -173,14 +166,15 @@
     "emptyTitle": "還沒有人報名",
     "emptyHint": "把報名表單分享出去，或先幫到場的人現場報名。",
     "walkIn": "現場報名",
-    "checkInFailed": "入場失敗，請重試",
     "confirmPaymentFailed": "確認收款失敗，請重試",
-    "undoCheckInFailed": "取消入場失敗，請重試",
-    "unpaidTitle": "尚未確認收款",
-    "unpaidDescription": "這筆報名的款項還沒確認。仍要讓參與者入場嗎？",
-    "unpaidSummary": "{name} · {count} 人",
-    "unpaidConfirm": "仍要入場",
-    "checkedInToast": "{name} 已入場"
+    "paymentCellsAria": "依付款狀況篩選",
+    "paymentCells": {
+      "all": "全部",
+      "reported": "待確認",
+      "pending": "未付款",
+      "confirmed": "已付款"
+    },
+    "clearCheckInFilter": "清除入場狀態篩選"
   },
   "registrationRow": {
     "viewDetailAria": "查看 {name} 的報名明細",
@@ -188,10 +182,7 @@
     "hidden": "已隱藏",
     "partiallyCheckedIn": "{checked}/{total} 已入場",
     "confirmPayment": "確認收款",
-    "checkIn": "入場",
-    "checkInCount": "入場 {count}",
-    "checkedIn": "已入場",
-    "noCheckInNeeded": "不需入場"
+    "checkedIn": "已入場"
   },
   "draftChecklist": {
     "missingTitle": "還差 {count} 件事就能發布",
@@ -229,5 +220,53 @@
     "confirm": "刪除活動",
     "deleting": "刪除中…",
     "failed": "刪除失敗，請再試一次"
+  },
+  "door": {
+    "refundedNoEntry": "已退款，不能入場",
+    "enteredAt": "{time} 入場",
+    "entered": "已入場",
+    "checkIn": "入場",
+    "checkInCount": "入場 {count}",
+    "checkInFailed": "入場失敗，請重試",
+    "undoFailed": "復原失敗，請重試",
+    "nameSeparator": "、",
+    "ofTotal": "／ {total} 人",
+    "notArrived": "還有 {count} 人沒到",
+    "searchAria": "搜尋要入場的人",
+    "searchPlaceholder": "搜尋姓名、Email 或電話",
+    "clearSearch": "清除搜尋",
+    "scan": "掃描 QR Code",
+    "walkIn": "現場報名",
+    "segmentWaiting": "未入場 {count}",
+    "segmentEntered": "已入場 {count}",
+    "loadFailed": "名單載入失敗，請重新整理",
+    "found": "找到 {count} 筆",
+    "noMatch": "名單裡找不到這個人",
+    "nobodyEntered": "還沒有人入場",
+    "nobodyWaiting": "所有人都入場了",
+    "showMore": "顯示更多",
+    "useSearch": "名單太長，請直接用搜尋找人",
+    "notFoundHint": "換 Email 或電話試試，或直接幫對方現場報名。",
+    "enteredToast": "{name} 已入場",
+    "sheet": {
+      "reported": "對方說已經轉帳，還沒確認收款",
+      "unpaid": "還沒付款",
+      "whoArrived": "這筆報名有 {count} 位，勾選到場的人",
+      "confirmOne": "確認是本人後入場",
+      "pickSomeone": "請先勾選到場的人",
+      "confirmReported": "確認收款，確定入場",
+      "confirmCash": "已收 {amount}，確定入場",
+      "confirmUnpaidStaff": "仍要確定入場",
+      "confirmCount": "確定入場 {count} 位",
+      "confirm": "確定入場",
+      "payLater": "先入場，之後再收",
+      "reportedAmount": "待確認金額",
+      "cashDue": "要收現金",
+      "askOrganizer": "款項還沒確認，請先問主辦單位。",
+      "ticket": "票券",
+      "payment": "付款",
+      "viewTransfer": "看轉帳資料",
+      "viewDetail": "看報名明細"
+    }
   }
 }
