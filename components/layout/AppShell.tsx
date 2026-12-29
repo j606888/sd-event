@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
+import { cn } from "@/lib/utils";
 import { useCurrentTeam } from "@/hooks/use-current-team";
 import { loginPath } from "@/lib/safe-next-path";
 import { Header } from "./Header";
@@ -13,6 +15,8 @@ type AppShellProps = {
 
 export function AppShell({ children }: AppShellProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  // 單一活動頁自己有返回列與活動名稱，手機上不再疊一條站名列，名單才看得到多幾筆
+  const inEvent = /^\/events\/\d+$/.test(usePathname() ?? "");
   const {
     team,
     teams,
@@ -50,7 +54,9 @@ export function AppShell({ children }: AppShellProps) {
         />
 
         <div className="flex-1 flex flex-col min-w-0 lg:ml-[280px]">
-          <Header onMenuClick={() => setSidebarOpen(true)} team={team} />
+          <div className={cn("contents", inEvent && "max-sm:hidden")}>
+            <Header onMenuClick={() => setSidebarOpen(true)} team={team} />
+          </div>
           <main className="flex-1 flex flex-col overflow-auto bg-surface">{children}</main>
         </div>
       </div>

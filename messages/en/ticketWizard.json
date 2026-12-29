@@ -3,7 +3,6 @@
     "title": "Set up tickets by answering questions",
     "description": "Answer a few questions and we'll set up your Full Pass, Day Pass, single classes, parties and early-bird prices — no need to figure out blocks and exclusion rules yourself.",
     "button": "Get started",
-    "replaceWarning": "This replaces your current ticket setup. Tickets people already bought are taken off sale, and their registrations are kept.",
     "outOfSync": "These tickets were changed in advanced mode, so the advanced settings below are what's live. To manage them with the ticket wizard again, run it again (it replaces the current setup).",
     "rerun": "Run the wizard again"
   },
@@ -248,8 +247,6 @@
     "singleClass": "Class ticket"
   },
   "overview": {
-    "banner": "These tickets were set up with the ticket wizard",
-    "bannerHint": "\"Edit\" next to each section takes you back to that step, and the tickets update when you're done.",
     "rerun": "Start the wizard over",
     "advanced": "Advanced mode",
     "advancedBar": "You're in advanced mode. Changes here take over from the ticket plan.",

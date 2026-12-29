@@ -64,14 +64,14 @@
     "pageOf": "Page {page} of {total}"
   },
   "tabs": {
-    "registrations": "Registrants",
+    "registrations": "Registrations",
+    "door": "Check-in",
     "stats": "Stats",
     "tickets": "Tickets",
     "basic": "Basic info"
   },
   "tabBar": {
     "settings": "Settings",
-    "walkIn": "Walk-in",
     "navLabel": "Event management tabs"
   },
   "stats": {
@@ -102,7 +102,8 @@
     "itemsEmpty": "No ticket data yet",
     "itemsSubtotal": "Subtotal",
     "couponDiscount": "Coupon discounts",
-    "netDue": "Total after discounts"
+    "netDue": "Total after discounts",
+    "notSureCount": "{count} not sure yet"
   },
   "strip": {
     "headcount": "Attendees",
@@ -121,19 +122,10 @@
     "searchPlaceholder": "Search by name, phone, or email",
     "clearSearch": "Clear search",
     "matchedTotal": "{count, plural, one {# result} other {# results}}",
-    "scanAria": "Scan QR code",
-    "scan": "Scan QR",
     "exportAria": "Export CSV",
     "moreFilters": "More filters",
     "itemFilterLabel": "Ticket",
     "clearItemFilter": "Clear ticket filter",
-    "quick": {
-      "all": "All",
-      "reported": "Awaiting confirmation",
-      "pending": "Unpaid",
-      "notCheckedIn": "Not checked in",
-      "checkedIn": "Checked in"
-    },
     "filterDrawer": {
       "title": "Filters",
       "payment": "Status",
@@ -155,7 +147,8 @@
         "all": "All",
         "none": "Not checked in",
         "partial": "Partially checked in",
-        "allEntered": "All checked in"
+        "allEntered": "All checked in",
+        "notAll": "Not fully checked in"
       },
       "hidden": {
         "nonHidden": "Not hidden",
@@ -173,14 +166,15 @@
     "emptyTitle": "No registrations yet",
     "emptyHint": "Share the registration form, or register people at the door as walk-ins.",
     "walkIn": "Walk-in",
-    "checkInFailed": "Check-in failed. Please try again.",
     "confirmPaymentFailed": "Couldn't confirm payment. Please try again.",
-    "undoCheckInFailed": "Couldn't undo check-in. Please try again.",
-    "unpaidTitle": "Payment not confirmed yet",
-    "unpaidDescription": "Payment for this registration hasn't been confirmed. Check them in anyway?",
-    "unpaidSummary": "{name} · {count, plural, one {# person} other {# people}}",
-    "unpaidConfirm": "Check in anyway",
-    "checkedInToast": "{name} checked in"
+    "paymentCellsAria": "Filter by payment",
+    "paymentCells": {
+      "all": "All",
+      "reported": "To confirm",
+      "pending": "Unpaid",
+      "confirmed": "Paid"
+    },
+    "clearCheckInFilter": "Clear check-in filter"
   },
   "registrationRow": {
     "viewDetailAria": "View {name}'s registration details",
@@ -188,10 +182,7 @@
     "hidden": "Hidden",
     "partiallyCheckedIn": "{checked}/{total} checked in",
     "confirmPayment": "Confirm payment",
-    "checkIn": "Check in",
-    "checkInCount": "Check in {count}",
-    "checkedIn": "In",
-    "noCheckInNeeded": "No check-in needed"
+    "checkedIn": "In"
   },
   "draftChecklist": {
     "missingTitle": "{count, plural, one {# more thing} other {# more things}} before you can publish",
@@ -229,5 +220,53 @@
     "confirm": "Delete event",
     "deleting": "Deleting…",
     "failed": "Couldn't delete the event. Please try again."
+  },
+  "door": {
+    "refundedNoEntry": "Refunded, no entry",
+    "enteredAt": "In at {time}",
+    "entered": "Checked in",
+    "checkIn": "Check in",
+    "checkInCount": "Check in {count}",
+    "checkInFailed": "Check-in failed. Please try again.",
+    "undoFailed": "Couldn't undo. Please try again.",
+    "nameSeparator": ", ",
+    "ofTotal": "/ {total}",
+    "notArrived": "{count} still to arrive",
+    "searchAria": "Search for a guest",
+    "searchPlaceholder": "Name, email or phone",
+    "clearSearch": "Clear search",
+    "scan": "Scan QR",
+    "walkIn": "Walk-in",
+    "segmentWaiting": "Waiting {count}",
+    "segmentEntered": "Checked in {count}",
+    "loadFailed": "Couldn't load the list. Please refresh.",
+    "found": "{count, plural, one {# match} other {# matches}}",
+    "noMatch": "No one on the list matches",
+    "nobodyEntered": "No one has checked in yet",
+    "nobodyWaiting": "Everyone is checked in",
+    "showMore": "Show more",
+    "useSearch": "The list is long. Please search instead.",
+    "notFoundHint": "Try their email or phone, or register them as a walk-in.",
+    "enteredToast": "{name} checked in",
+    "sheet": {
+      "reported": "They reported a transfer. Payment not confirmed yet.",
+      "unpaid": "Not paid yet",
+      "whoArrived": "{count} people on this registration. Select who is here.",
+      "confirmOne": "Confirm this is the right person",
+      "pickSomeone": "Select who is here",
+      "confirmReported": "Confirm payment and check in",
+      "confirmCash": "Collected {amount}, check in",
+      "confirmUnpaidStaff": "Check in anyway",
+      "confirmCount": "Check in {count} people",
+      "confirm": "Confirm check-in",
+      "payLater": "Check in now, collect later",
+      "reportedAmount": "Amount to confirm",
+      "cashDue": "Cash due",
+      "askOrganizer": "Payment isn't confirmed. Please check with the organizer first.",
+      "ticket": "Ticket",
+      "payment": "Payment",
+      "viewTransfer": "View transfer details",
+      "viewDetail": "View registration details"
+    }
   }
 }

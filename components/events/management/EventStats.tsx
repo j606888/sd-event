@@ -13,6 +13,7 @@ import type {
   CheckInFilter,
   PaymentFilter,
 } from "@/lib/registration-list-filters";
+import { RoleRatioBar } from "@/components/events/RoleRatioBar";
 import { cn } from "@/lib/utils";
 import { richText } from "@/lib/rich-text";
 
@@ -96,7 +97,74 @@ export function EventStats({ eventId, onFilterRegistrations }: EventStatsProps) 
     onFilterRegistrations ? () => onFilterRegistrations(filters) : undefined;
 
   return (
-    <div className="grid max-w-5xl gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+    <div className="grid max-w-5xl grid-cols-1 gap-4 lg:grid-cols-2 lg:items-start">
+      {/* 每種票各自的 Leader / Follower：主辦最常問的就是這個，放最上面 */}
+      <section className={CARD}>
+        <h3 className="mb-1 font-display text-base font-bold text-ink">{t("items")}</h3>
+        <p className="mb-3 text-xs text-gray-400">{t("itemsNote")}</p>
+        {purchaseItemSummary.length === 0 ? (
+          <p className="text-sm text-gray-500">{t("itemsEmpty")}</p>
+        ) : (
+          <ul className="divide-y divide-hairline">
+            {purchaseItemSummary.map((item) => {
+              // 點下去看是誰報了這個項目
+              const onClick = drillDown({ purchaseItemId: item.id });
+              const content = (
+                <span className="flex w-full flex-col gap-2 text-left">
+                  <span className="flex items-baseline justify-between gap-3">
+                    <span className="min-w-0 text-base font-bold break-words text-ink">{item.name}</span>
+                    <span className="shrink-0 font-display text-lg font-bold text-ink tabular-nums">
+                      {tCommon("people", { count: item.attendeeCount })}
+                    </span>
+                  </span>
+                  <RoleRatioBar counts={item.roleCounts} />
+                  <span className="text-[13px] text-muted-ink tabular-nums">{money(item.revenue)}</span>
+                </span>
+              );
+
+              return (
+                <li key={item.id}>
+                  {onClick ? (
+                    <button
+                      type="button"
+                      onClick={onClick}
+                      className="w-full cursor-pointer rounded-md py-3.5 transition-colors hover:bg-paper"
+                    >
+                      {content}
+                    </button>
+                  ) : (
+                    <div className="py-3.5">
+                      {content}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+
+        {purchaseItemSummary.length > 0 && (
+          <dl className="mt-3 space-y-1.5 border-t border-hairline pt-3 text-[13px]">
+            <div className="flex items-baseline justify-between">
+              <dt className="text-gray-500">{t("itemsSubtotal")}</dt>
+              <dd className="tabular-nums text-gray-700">{money(itemsSubtotal)}</dd>
+            </div>
+            <div className="flex items-baseline justify-between">
+              <dt className="text-gray-500">{t("couponDiscount")}</dt>
+              <dd className="tabular-nums text-gray-700">
+                {discountTotal > 0 ? `− ${money(discountTotal)}` : money(0)}
+              </dd>
+            </div>
+            <div className="flex items-baseline justify-between pt-1">
+              <dt className="font-medium text-ink">{t("netDue")}</dt>
+              <dd className="font-display text-[15px] font-semibold text-ink tabular-nums">
+                {money(itemsSubtotal - discountTotal)}
+              </dd>
+            </div>
+          </dl>
+        )}
+      </section>
+
       {/* 報名人數：只給數字，Leader / Follower 差多少一眼看得出來 */}
       <section className={CARD}>
         <div className="mb-4 flex items-baseline justify-between gap-3">
@@ -134,7 +202,7 @@ export function EventStats({ eventId, onFilterRegistrations }: EventStatsProps) 
           <StatTile
             label={t("checkedIn")}
             value={checkIn.entered}
-            className="bg-brand text-ink"
+            className="bg-field text-ink"
             onClick={drillDown({ checkIn: "all_entered" })}
           />
           <StatTile
@@ -144,6 +212,11 @@ export function EventStats({ eventId, onFilterRegistrations }: EventStatsProps) 
             onClick={drillDown({ checkIn: "not_all" })}
           />
         </div>
+        {checkIn.entered > 0 && data.checkedInRoleCounts && (
+          <div className="mt-4">
+            <RoleRatioBar counts={data.checkedInRoleCounts} />
+          </div>
+        )}
       </section>
 
       {/* 款項：入帳、在路上、全部收齊的上限 */}
@@ -207,73 +280,6 @@ export function EventStats({ eventId, onFilterRegistrations }: EventStatsProps) 
             </span>
           </div>
         </div>
-      </section>
-
-      <section className={CARD}>
-        <h3 className="mb-1 font-display text-base font-bold text-ink">{t("items")}</h3>
-        <p className="mb-3 text-xs text-gray-400">{t("itemsNote")}</p>
-        {purchaseItemSummary.length === 0 ? (
-          <p className="text-sm text-gray-500">{t("itemsEmpty")}</p>
-        ) : (
-          <ul className="divide-y divide-hairline">
-            {purchaseItemSummary.map((item) => {
-              // 點下去看是誰報了這個項目
-              const onClick = drillDown({ purchaseItemId: item.id });
-              const content = (
-                <>
-                  <span className="text-left text-gray-700">{item.name}</span>
-                  <span className="shrink-0">
-                    <span className="font-medium text-gray-900 tabular-nums">
-                      {tCommon("people", { count: item.attendeeCount })}
-                    </span>
-                    <span className="ml-3 text-gray-500 tabular-nums">
-                      {money(item.revenue)}
-                    </span>
-                  </span>
-                </>
-              );
-
-              return (
-                <li key={item.id}>
-                  {onClick ? (
-                    <button
-                      type="button"
-                      onClick={onClick}
-                      className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-md text-sm transition-colors hover:bg-paper"
-                    >
-                      {content}
-                    </button>
-                  ) : (
-                    <div className="flex items-center justify-between gap-3 py-2.5 text-sm">
-                      {content}
-                    </div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-
-        {purchaseItemSummary.length > 0 && (
-          <dl className="mt-3 space-y-1.5 border-t border-hairline pt-3 text-[13px]">
-            <div className="flex items-baseline justify-between">
-              <dt className="text-gray-500">{t("itemsSubtotal")}</dt>
-              <dd className="tabular-nums text-gray-700">{money(itemsSubtotal)}</dd>
-            </div>
-            <div className="flex items-baseline justify-between">
-              <dt className="text-gray-500">{t("couponDiscount")}</dt>
-              <dd className="tabular-nums text-gray-700">
-                {discountTotal > 0 ? `− ${money(discountTotal)}` : money(0)}
-              </dd>
-            </div>
-            <div className="flex items-baseline justify-between pt-1">
-              <dt className="font-medium text-ink">{t("netDue")}</dt>
-              <dd className="font-display text-[15px] font-semibold text-ink tabular-nums">
-                {money(itemsSubtotal - discountTotal)}
-              </dd>
-            </div>
-          </dl>
-        )}
       </section>
     </div>
   );

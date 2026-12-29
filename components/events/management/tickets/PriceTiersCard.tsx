@@ -28,6 +28,40 @@ function shortDate(dateInput: string, locale: Locale): string {
   return `${Number(m)}/${d}`;
 }
 
+/** 與伺服器同一套規則（lib/pricing.ts）算出目前生效時段，僅作顯示；沒有就是 -1 */
+export function activeTierIndex(priceTiers: PriceTierDraft[]): number {
+  const rows = priceTiers.map((tier, i) => ({
+    id: i,
+    name: tier.name,
+    endsAt: endOfDayFromDateInput(tier.endsAt),
+    sortOrder: i,
+  }));
+  return resolveActiveTier(rows, new Date())?.id ?? -1;
+}
+
+/** 每段的生效區間文字（起始日由前一段截止日推導） */
+export function tierRangeLabel(
+  priceTiers: PriceTierDraft[],
+  index: number,
+  t: ReturnType<typeof useTranslations<"tickets">>,
+  locale: Locale
+): string {
+  const prevEndsAt = index > 0 ? priceTiers[index - 1]?.endsAt : "";
+  const start =
+    index === 0
+      ? t("tiers.rangeFromNow")
+      : prevEndsAt
+        ? shortDate(addDays(prevEndsAt, 1), locale)
+        : "—";
+  const endsAt = priceTiers[index]?.endsAt;
+  const end = endsAt
+    ? shortDate(endsAt, locale)
+    : index === priceTiers.length - 1
+      ? t("tiers.rangeEventEnd")
+      : "—";
+  return t("tiers.range", { start, end });
+}
+
 /** 這個項目在此時段有沒有列價（tier 已存檔看 tierId，草稿看 tierDraftIndex） */
 function hasPriceForTier(
   prices: { tierId?: number; tierDraftIndex?: number }[] | undefined,
@@ -69,37 +103,7 @@ export function PriceTiersCard({ form }: { form: UseEventFormReturn }) {
 
   const lastIndex = priceTiers.length - 1;
 
-  // 與伺服器同一套規則（lib/pricing.ts）算出目前生效時段，僅作顯示
-  const activeIndex = (() => {
-    if (priceTiers.length === 0) return -1;
-    const rows = priceTiers.map((t, i) => ({
-      id: i,
-      name: t.name,
-      endsAt: endOfDayFromDateInput(t.endsAt),
-      sortOrder: i,
-    }));
-    const active = resolveActiveTier(rows, new Date());
-    return active ? active.id : -1;
-  })();
-
-  /** 每段的生效區間文字（起始日由前一段截止日推導） */
-  const rangeLabel = (index: number): string => {
-    const prevEndsAt = index > 0 ? priceTiers[index - 1]?.endsAt : "";
-    const start =
-      index === 0
-        ? t("tiers.rangeFromNow")
-        : prevEndsAt
-          ? shortDate(addDays(prevEndsAt, 1), locale)
-          : "—";
-    const tier = priceTiers[index];
-    const end =
-      index === lastIndex && !tier?.endsAt
-        ? t("tiers.rangeEventEnd")
-        : tier?.endsAt
-          ? shortDate(tier.endsAt, locale)
-          : "—";
-    return t("tiers.range", { start, end });
-  };
+  const activeIndex = activeTierIndex(priceTiers);
 
   /** 缺日期、或日期沒有遞增 —— 只提示不擋，這頁是即時自動儲存 */
   const warningFor = (index: number): string | null => {
@@ -177,7 +181,8 @@ export function PriceTiersCard({ form }: { form: UseEventFormReturn }) {
 
               return (
                 <li key={tier.id ?? `draft-${i}`} className="flex flex-col gap-1">
-                  <div className="flex items-center gap-2">
+                  {/* 手機：日期自己一排，名稱才不會被擠到看不見 */}
+                  <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
                     <span
                       aria-hidden
                       className={`size-2 shrink-0 rounded-full ${
@@ -195,13 +200,13 @@ export function PriceTiersCard({ form }: { form: UseEventFormReturn }) {
                       aria-label={t("tiers.nameAria", { n: i + 1 })}
                     />
                     {isLockedFallback ? (
-                      <span className="flex h-9 w-36 shrink-0 items-center gap-1.5 rounded-md border border-dashed border-gray-300 px-3 text-xs text-gray-500 sm:w-40">
+                      <span className="order-last ml-4 flex h-9 basis-[calc(100%-1rem)] items-center gap-1.5 rounded-md border border-dashed border-gray-300 px-3 text-xs text-gray-500 sm:order-none sm:ml-0 sm:w-40 sm:shrink-0 sm:basis-auto">
                         <Lock className="size-3.5 shrink-0" />
                         <span>{t("tiers.untilEventEnd")}</span>
                       </span>
                     ) : (
                       <Input
-                        className="w-36 shrink-0 sm:w-40"
+                        className="order-last ml-4 basis-[calc(100%-1rem)] sm:order-none sm:ml-0 sm:w-40 sm:shrink-0 sm:basis-auto"
                         type="date"
                         value={tier.endsAt}
                         onChange={(e) => updatePriceTier(i, "endsAt", e.target.value)}
@@ -220,7 +225,7 @@ export function PriceTiersCard({ form }: { form: UseEventFormReturn }) {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pl-4">
-                    <span className="text-xs text-gray-400">{rangeLabel(i)}</span>
+                    <span className="text-xs text-gray-400">{tierRangeLabel(priceTiers, i, t, locale)}</span>
                     {i === activeIndex && (
                       <span className="rounded-full bg-brand/10 px-2 py-0.5 text-xs font-medium text-brand-strong">
                         {t("currentTier")}

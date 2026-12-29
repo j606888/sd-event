@@ -12,6 +12,7 @@ import { ExclusionRulesCard } from "./ExclusionRulesCard";
 import { CouponsCard } from "./CouponsCard";
 import { AttendeeFlagCard } from "./AttendeeFlagCard";
 import { RegistrationPreview } from "./RegistrationPreview";
+import { TicketSummary } from "./TicketSummary";
 import { TicketPlanOverview } from "./TicketPlanOverview";
 import { TicketPlanWizard } from "./wizard/TicketPlanWizard";
 import { buildDefaultPlan } from "./wizard/plan-view";
@@ -97,6 +98,9 @@ export function TicketSettings({ mode, form }: TicketSettingsProps) {
   const planActive = ticketPlan != null && ticketPlanInSync;
   const showOverview = planActive && view === "plan";
 
+  // 沒用精靈、或精靈建好後又自己改過：一樣先給看得懂的摘要
+  const showSummary = mode === "edit" && !planActive && purchaseItems.length > 0 && view === "plan";
+
   const openWizard = (step: PlanStep) =>
     setWizard({
       step,
@@ -168,17 +172,43 @@ export function TicketSettings({ mode, form }: TicketSettingsProps) {
     );
   }
 
+  const previewDrawer = previewOpen && (
+    <Drawer open showClose onClose={() => setPreviewOpen(false)} title={t("preview.title")}>
+      <RegistrationPreview key={previewKey} form={form} />
+    </Drawer>
+  );
+
+  if (showSummary) {
+    return (
+      <div className="flex flex-col gap-3">
+        {statusChip}
+        <div className={readOnly ? "pointer-events-none" : undefined} aria-disabled={readOnly || undefined}>
+          <TicketSummary
+            form={form}
+            onPreview={() => setPreviewOpen(true)}
+            onAdvanced={() => setView("advanced")}
+            onRerun={() => openWizard("type")}
+          />
+        </div>
+        {previewDrawer}
+        {wizardOverlay}
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-3">
       {statusChip}
 
       {!readOnly &&
-        (planActive ? (
+        (planActive || (mode === "edit" && purchaseItems.length > 0) ? (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-paper px-4 py-3 ring-1 ring-inset ring-card-border">
-            <p className="min-w-0 flex-1 basis-64 text-sm text-gray-700">{tWizard("overview.advancedBar")}</p>
+            <p className="min-w-0 flex-1 basis-64 text-sm text-gray-700">
+              {planActive ? tWizard("overview.advancedBar") : t("summary.advancedBar")}
+            </p>
             <Button type="button" variant="outline" onClick={backToPlan} className="h-10 gap-1.5 bg-white">
               <ArrowLeft className="size-4" aria-hidden />
-              {tWizard("overview.backToPlan")}
+              {planActive ? tWizard("overview.backToPlan") : t("summary.back")}
             </Button>
           </div>
         ) : (
@@ -189,9 +219,6 @@ export function TicketSettings({ mode, form }: TicketSettingsProps) {
               <p className="mt-0.5 text-sm text-gray-700">
                 {ticketPlan != null ? tWizard("start.outOfSync") : tWizard("start.description")}
               </p>
-              {mode === "edit" && purchaseItems.length > 0 && (
-                <p className="mt-1 text-xs text-muted-ink">{tWizard("start.replaceWarning")}</p>
-              )}
             </div>
             <Button
               type="button"
@@ -268,20 +295,16 @@ export function TicketSettings({ mode, form }: TicketSettingsProps) {
         </div>
       </div>
 
-      {/* 手機：固定按鈕開預覽抽屜 */}
-      <button
+      <Button
         type="button"
+        variant="outline"
         onClick={() => setPreviewOpen(true)}
-        className="fixed bottom-20 right-4 z-20 flex items-center gap-1.5 rounded-full bg-ink px-4 py-2.5 text-sm font-medium text-white shadow-lg hover:bg-ink/90 lg:hidden"
+        className="h-12 w-full gap-1.5 rounded-xl bg-white lg:hidden"
       >
         <Eye className="size-4" />
         <span>{t("settings.previewButton")}</span>
-      </button>
-      {previewOpen && (
-        <Drawer open onClose={() => setPreviewOpen(false)} title={t("preview.title")}>
-          <RegistrationPreview key={previewKey} form={form} />
-        </Drawer>
-      )}
+      </Button>
+      {previewDrawer}
       {wizardOverlay}
     </div>
   );

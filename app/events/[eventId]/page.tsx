@@ -8,6 +8,7 @@ import { EventEditTabs } from "@/components/events/management/EventEditTabs";
 import { EventTabBar } from "@/components/events/management/EventTabBar";
 import { EventStats } from "@/components/events/management/EventStats";
 import { DraftChecklist, useDraftReadiness } from "@/components/events/management/DraftChecklist";
+import { DoorCheckIn } from "@/components/events/door/DoorCheckIn";
 import { WalkInDrawer } from "@/components/events/management/WalkInDrawer";
 import { RegistrationEditDrawer } from "@/components/events/management/RegistrationEditDrawer";
 import { RegistrationsList } from "@/components/events/registration/RegistrationsList";
@@ -18,9 +19,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ArrowLeft, Check, Link2, UserPlus } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEvent } from "@/hooks/use-event-detail";
+import { useEventStats } from "@/hooks/use-event-stats";
 import { useReadOnly } from "@/hooks/use-session";
 import { useTeamRole } from "@/hooks/use-team-role";
 import { useMediaQuery } from "@/hooks/use-media-query";
+import { isEventDay } from "@/lib/event-day";
 import { getEventDateLabel } from "@/lib/format-event-date";
 import { cn } from "@/lib/utils";
 import { EVENT_TABS, FORM_TAB_IDS, STAFF_TAB_IDS, useTabParam } from "@/hooks/use-tab-param";
@@ -85,6 +88,7 @@ function EventDetailPageInner() {
     "first" | "last" | null
   >(null);
   const [walkInOpen, setWalkInOpen] = useState(false);
+  const [walkInName, setWalkInName] = useState("");
   const [editOpen, setEditOpen] = useState(false);
 
   // Filter / search state
@@ -111,10 +115,15 @@ function EventDetailPageInner() {
   // Server state
   const eventQuery = useEvent(eventId);
   const event = eventQuery.data;
+  const { data: stats } = useEventStats(eventId);
 
   // 分頁狀態同步至網址 ?tab=，可深連結、重新整理不跳走。
-  // 預設落在報名者：開賣後進來是為了找人；草稿活動的發布待辦清單也在這一頁。
-  const [activeTab, setTab] = useTabParam(allowedTabs, "registrations");
+  // 草稿活動的發布待辦清單在「報名狀況」。
+  const [activeTab, setTab] = useTabParam(
+    allowedTabs,
+    // 活動當天、以及只負責驗票的人，一進來就是驗票入場；其他時候先看報名狀況
+    !isAdmin || (event && isEventDay(event.startAt, event.endAt)) ? "door" : "registrations"
+  );
   const readiness = useDraftReadiness(event, isAdmin);
   const publishBlocked = (readiness.missing?.length ?? 0) > 0;
   // lg 以上明細開在名單右側；以下整頁切換
@@ -176,6 +185,19 @@ function EventDetailPageInner() {
     hiddenFilter === "non_hidden"
       ? registrationsData?.pagination?.total ?? 0
       : registrationsData?.registrations?.length ?? 0;
+
+  const openWalkIn = (name = "") => {
+    setWalkInName(name);
+    setWalkInOpen(true);
+  };
+
+  const handleShare = () => {
+    if (!event) return;
+    navigator.clipboard.writeText(`${window.location.origin}/e/${event.publicKey}`).then(() => {
+      setShareCopied(true);
+      setTimeout(() => setShareCopied(false), 2000);
+    });
+  };
 
   const handlePublish = async () => {
     setPublishing(true);
@@ -256,53 +278,67 @@ function EventDetailPageInner() {
 
   return (
     <div className="flex w-full max-w-7xl flex-1 flex-col">
-      <div className="px-4 pt-4 pb-3 md:px-8 md:pt-5">
+      <div className="px-4 pt-1.5 pb-3 sm:pt-4 md:px-8 md:pt-5">
         {/* 麵包屑返回：桌機慣例放在標題上方左側 */}
-        <Link
-          href="/events"
-          className="group mb-1.5 inline-flex items-center gap-1 text-xs font-medium text-muted-ink transition-colors hover:text-ink"
-        >
-          <ArrowLeft className="size-3.5 transition-transform group-hover:-translate-x-0.5" />
-          <span>{t("allEvents")}</span>
-        </Link>
+        <div className="flex min-h-10 items-center justify-between gap-3 sm:mb-1.5 sm:min-h-0">
+          <Link
+            href="/events"
+            className="group inline-flex min-h-10 items-center gap-1 text-[13px] font-medium text-muted-ink transition-colors hover:text-ink sm:min-h-0 sm:text-xs"
+          >
+            <ArrowLeft className="size-3.5 transition-transform group-hover:-translate-x-0.5" />
+            <span>{t("allEvents")}</span>
+          </Link>
+          {/* 手機：分享收進返回列，不另外佔一排，也只在看報名狀況時出現 */}
+          {activeTab === "registrations" && (
+            <button
+              type="button"
+              onClick={handleShare}
+              className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 text-sm font-semibold text-brand-strong sm:hidden"
+            >
+              {shareCopied ? <Check className="size-4" /> : <Link2 className="size-4" />}
+              <span>{shareCopied ? t("linkCopied") : t("shareForm")}</span>
+            </button>
+          )}
+        </div>
         <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
           <div className="min-w-0 flex-1 basis-64">
-            <div className="flex items-center gap-2.5">
-              <h1 className="min-w-0 truncate font-display text-xl font-bold text-ink md:text-[28px] md:leading-tight">
+            <div className="flex flex-col items-start gap-1.5 sm:flex-row sm:items-center sm:gap-2.5">
+              {/* 名稱要看得到完整的：團隊常同時有好幾場名字很像的活動 */}
+              <h1 className="min-w-0 font-display text-lg leading-snug font-bold break-words text-ink sm:text-xl md:text-[28px] md:leading-tight">
                 {event.title}
               </h1>
-              {event.status === "draft" ? (
-                <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-butter-soft px-2.5 py-0.5 text-xs font-bold text-butter-ink">
-                  <span className="size-1.5 rounded-full bg-butter" aria-hidden />
-                  <span>{tEvents("status.draft")}</span>
+              {/* 手機：狀態和日期同一排，名單才能往上靠 */}
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                {event.status === "draft" ? (
+                  <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-butter-soft px-2.5 py-0.5 text-xs font-bold text-butter-ink">
+                    <span className="size-1.5 rounded-full bg-butter" aria-hidden />
+                    <span>{tEvents("status.draft")}</span>
+                  </span>
+                ) : new Date(event.endAt) < new Date() ? (
+                  <span className="inline-flex shrink-0 items-center rounded-full bg-field px-2.5 py-0.5 text-xs font-bold text-muted-ink">
+                    {tEvents("status.ended")}
+                  </span>
+                ) : (
+                  <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-brand-soft px-2.5 py-0.5 text-xs font-bold text-brand-strong">
+                    <span className="size-1.5 rounded-full bg-brand" aria-hidden />
+                    <span>{tEvents("status.active")}</span>
+                  </span>
+                )}
+                <span className="text-sm text-muted-ink sm:hidden">
+                  {getEventDateLabel(event.startAt, event.endAt, locale)}
                 </span>
-              ) : new Date(event.endAt) < new Date() ? (
-                <span className="inline-flex shrink-0 items-center rounded-full bg-field px-2.5 py-0.5 text-xs font-bold text-muted-ink">
-                  {tEvents("status.ended")}
-                </span>
-              ) : (
-                <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-brand-soft px-2.5 py-0.5 text-xs font-bold text-brand-strong">
-                  <span className="size-1.5 rounded-full bg-brand" aria-hidden />
-                  <span>{tEvents("status.active")}</span>
-                </span>
-              )}
+              </div>
             </div>
-            <p className="mt-0.5 text-sm text-muted-ink">
+            <p className="mt-0.5 hidden text-sm text-muted-ink sm:block">
               {getEventDateLabel(event.startAt, event.endAt, locale)}
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
-              onClick={() => {
-                const url = `${typeof window !== "undefined" ? window.location.origin : ""}/e/${event.publicKey}`;
-                navigator.clipboard.writeText(url).then(() => {
-                  setShareCopied(true);
-                  setTimeout(() => setShareCopied(false), 2000);
-                });
-              }}
+              onClick={handleShare}
               className={cn(
-                "inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border px-3.5 text-sm font-medium transition-colors",
+                "hidden h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border px-3.5 text-sm font-medium transition-colors sm:inline-flex",
                 shareCopied
                   ? "border-brand bg-brand-soft text-brand-strong"
                   : "border-gray-300 bg-white text-ink hover:border-ink"
@@ -331,7 +367,7 @@ function EventDetailPageInner() {
               /* 手機的現場報名在底部導覽列，這顆只給 sm 以上 */
               <button
                 type="button"
-                onClick={() => setWalkInOpen(true)}
+                onClick={() => openWalkIn()}
                 disabled={readOnly}
                 title={readOnly ? tEvents("readOnly") : undefined}
                 className="hidden h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-brand px-4 text-sm font-bold text-ink transition-colors hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-60 sm:inline-flex"
@@ -365,12 +401,11 @@ function EventDetailPageInner() {
             setTab(tab);
             setSelectedRegistrationId(null);
           }}
-          onWalkIn={readOnly ? undefined : () => setWalkInOpen(true)}
         />
       </div>
 
       {/* Tab content（手機底部預留導覽列高度） */}
-      <div className="flex-1 px-4 pt-5 pb-24 sm:pb-8 md:px-8 md:pt-6">
+      <div className="flex-1 px-4 pt-3 pb-28 sm:pt-5 sm:pb-8 md:px-8 md:pt-6">
         {/* 表單三分頁常駐 mounted：未儲存的編輯在切到其他分頁時不會消失 */}
         {isAdmin && (
         <div className={isFormTab ? "" : "hidden"}>
@@ -400,7 +435,7 @@ function EventDetailPageInner() {
               <EventNumbersStrip
                 eventId={eventId}
                 onShowAll={() => handleStatsDrillDown({})}
-                onShowNotEntered={() => handleStatsDrillDown({ checkIn: "not_all" })}
+                onShowNotEntered={() => setTab("door")}
                 onShowAwaitingConfirmation={() => handleStatsDrillDown({ payment: "reported" })}
               />
             </div>
@@ -436,8 +471,9 @@ function EventDetailPageInner() {
                   onPurchaseItemFilterChange={setPurchaseItemFilter}
                   purchaseItemOptions={registrationsData?.purchaseItemOptions ?? []}
                   matchedTotal={matchedTotal}
+                  paymentCounts={stats?.paymentCounts}
                   isLoading={registrationsQuery.isLoading}
-                  onWalkIn={() => setWalkInOpen(true)}
+                  onWalkIn={() => openWalkIn()}
                   onExportCsv={isAdmin ? handleExportCsv : undefined}
                 />
                 {registrationsData?.pagination &&
@@ -564,6 +600,17 @@ function EventDetailPageInner() {
             </div>
           </div>
         )}
+        {activeTab === "door" && (
+          <DoorCheckIn
+            eventId={eventId}
+            canManage={isAdmin}
+            onWalkIn={openWalkIn}
+            onViewDetail={(id) => {
+              setSelectedRegistrationId(id);
+              setTab("registrations");
+            }}
+          />
+        )}
         {activeTab === "stats" && eventId && isAdmin && (
           <EventStats
             eventId={eventId}
@@ -575,6 +622,7 @@ function EventDetailPageInner() {
       <WalkInDrawer
         open={walkInOpen}
         canOverrideAmount={isAdmin}
+        initialName={walkInName}
         eventId={event.id}
         onClose={() => setWalkInOpen(false)}
       />

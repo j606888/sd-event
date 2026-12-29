@@ -119,3 +119,15 @@ export function paymentSummary(
     collectedPct: percent(amounts.confirmed, expectedTotal),
   };
 }
+
+/**
+ * Leader : Follower 比數，少的那邊當 1（「1 : 1.9」）。
+ * 其中一邊沒人時比數沒有意義，回傳 null，畫面只留人數。
+ */
+export function roleRatio(leader: number, follower: number): string | null {
+  if (leader <= 0 || follower <= 0) return null;
+  const oneDecimal = (n: number) => String(Math.round(n * 10) / 10);
+  return leader <= follower
+    ? `1 : ${oneDecimal(follower / leader)}`
+    : `${oneDecimal(leader / follower)} : 1`;
+}

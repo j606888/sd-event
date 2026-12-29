@@ -14,11 +14,19 @@ import { getTeamRole, requireAuth, requireTeamMember } from "@/lib/api-auth";
 import { apiError } from "@/lib/api-error";
 import { isTeamAdmin } from "@/lib/team-roles";
 import { eq, ne, inArray, and, asc, count, sql } from "drizzle-orm";
+import type { RoleCounts } from "@/lib/event-stats-summary";
 import { priceUnitsFor } from "@/lib/seat-count";
 import {
   createHistoricalPriceResolver,
   distributeAmount,
 } from "@/lib/registration-pricing";
+
+const emptyRoleCounts = (): RoleCounts => ({ Leader: 0, Follower: 0, "Not sure": 0 });
+
+/** 不認得的角色不計入，與既有的角色統計一致 */
+function addToRole(counts: RoleCounts, role: string, n: number) {
+  if (role in counts) counts[role as keyof RoleCounts] += n;
+}
 
 type Params = { params: Promise<{ eventId: string }> };
 
@@ -91,7 +99,8 @@ export async function GET(_request: Request, { params }: Params) {
 
   if (registrationIds.length === 0) {
     const empty = {
-      roleCounts: { Leader: 0, Follower: 0, "Not sure": 0 },
+      roleCounts: emptyRoleCounts(),
+      checkedInRoleCounts: emptyRoleCounts(),
       totalAttendees: 0,
       checkedInCount: 0,
       refundedCount,
@@ -128,15 +137,21 @@ export async function GET(_request: Request, { params }: Params) {
 
   const totalAttendees = attendeeStats.reduce((s, r) => s + Number(r.total), 0);
   const checkedInCount = attendeeStats.reduce((s, r) => s + Number(r.checkedInCount), 0);
-  const roleCounts: Record<string, number> = { Leader: 0, Follower: 0, "Not sure": 0 };
+  const roleCounts = emptyRoleCounts();
+  const checkedInRoleCounts = emptyRoleCounts();
   for (const row of attendeeStats) {
-    if (row.role in roleCounts) {
-      roleCounts[row.role] = Number(row.total);
-    }
+    addToRole(roleCounts, row.role, Number(row.total));
+    addToRole(checkedInRoleCounts, row.role, Number(row.checkedInCount));
   }
 
   if (!canSeeMoney) {
-    return NextResponse.json({ roleCounts, totalAttendees, checkedInCount, refundedCount });
+    return NextResponse.json({
+      roleCounts,
+      checkedInRoleCounts,
+      totalAttendees,
+      checkedInCount,
+      refundedCount,
+    });
   }
 
   // Query 2: Payment amount totals + registration counts via GROUP BY.
@@ -222,17 +237,25 @@ export async function GET(_request: Request, { params }: Params) {
     db
       .select({
         registrationId: eventAttendees.registrationId,
+        role: eventAttendees.role,
         cnt: sql<number>`cast(count(*) as int)`.as("cnt"),
       })
       .from(eventAttendees)
       .where(inArray(eventAttendees.registrationId, registrationIds))
-      .groupBy(eventAttendees.registrationId),
+      .groupBy(eventAttendees.registrationId, eventAttendees.role),
   ]);
 
   const itemMetaById = new Map(allItems.map((i) => [i.id, i] as const));
-  const attendeeCountByRegistrationId = new Map(
-    perRegCounts.map((r) => [r.registrationId, Number(r.cnt)] as const)
-  );
+  const attendeeCountByRegistrationId = new Map<number, number>();
+  const roleCountsByRegistrationId = new Map<number, RoleCounts>();
+  for (const row of perRegCounts) {
+    const id = row.registrationId;
+    const cnt = Number(row.cnt);
+    attendeeCountByRegistrationId.set(id, (attendeeCountByRegistrationId.get(id) ?? 0) + cnt);
+    const roles = roleCountsByRegistrationId.get(id) ?? emptyRoleCounts();
+    addToRole(roles, row.role, cnt);
+    roleCountsByRegistrationId.set(id, roles);
+  }
   const resolveHistoricalPrice = createHistoricalPriceResolver(tiers, priceRows);
 
   const regItemsByRegistrationId = new Map<
@@ -251,7 +274,14 @@ export async function GET(_request: Request, { params }: Params) {
 
   const summaryMap = new Map<
     number,
-    { id: number; name: string; amount: number; attendeeCount: number; revenue: number }
+    {
+      id: number;
+      name: string;
+      amount: number;
+      attendeeCount: number;
+      roleCounts: RoleCounts;
+      revenue: number;
+    }
   >();
 
   for (const reg of regs) {
@@ -273,7 +303,7 @@ export async function GET(_request: Request, { params }: Params) {
       // units 為人數（顯示「N 人」）；套票的收費份數為 1 組，不乘人數
       const units = attendeeCount * item.quantity;
       const priceUnits = priceUnitsFor(meta, attendeeCount) * item.quantity;
-      return [{ meta, units, listSubtotal: priceUnits * unitAmount }];
+      return [{ meta, units, quantity: item.quantity, listSubtotal: priceUnits * unitAmount }];
     });
 
     // 各筆的實際成交價（加回折扣碼折抵，與本區塊標題一致）
@@ -283,20 +313,23 @@ export async function GET(_request: Request, { params }: Params) {
       lines.map((l) => l.listSubtotal)
     );
 
+    // 票掛在整筆報名上，不分是誰的：一筆兩人加購一張，兩人的角色都算進去（與人數同一算法）
+    const regRoles = roleCountsByRegistrationId.get(reg.id) ?? emptyRoleCounts();
     lines.forEach((line, index) => {
-      const current = summaryMap.get(line.meta.id);
-      if (current) {
-        current.attendeeCount += line.units;
-        current.revenue += revenues[index];
-        return;
-      }
-      summaryMap.set(line.meta.id, {
+      const current = summaryMap.get(line.meta.id) ?? {
         id: line.meta.id,
         name: line.meta.name,
         amount: line.meta.amount,
-        attendeeCount: line.units,
-        revenue: revenues[index],
-      });
+        attendeeCount: 0,
+        roleCounts: emptyRoleCounts(),
+        revenue: 0,
+      };
+      current.attendeeCount += line.units;
+      current.revenue += revenues[index];
+      for (const [role, cnt] of Object.entries(regRoles)) {
+        addToRole(current.roleCounts, role, cnt * line.quantity);
+      }
+      summaryMap.set(line.meta.id, current);
     });
   }
 
@@ -309,6 +342,7 @@ export async function GET(_request: Request, { params }: Params) {
 
   return NextResponse.json({
     roleCounts,
+    checkedInRoleCounts,
     totalAttendees,
     checkedInCount,
     refundedCount,

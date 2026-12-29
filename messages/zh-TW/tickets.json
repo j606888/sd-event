@@ -194,5 +194,20 @@
     "scheduleClear": "清除",
     "scheduleIncomplete": "上課時間請填完日期、開始與結束時間",
     "scheduleEndBeforeStart": "結束時間要晚於開始時間"
+  },
+  "summary": {
+    "tiersTitle": "什麼時候換價",
+    "singlePrice": "只有一種價格，不分時段。",
+    "notOnSale": "不販售",
+    "editAria": "修改「{name}」",
+    "editRule": "修改規則",
+    "conflicts": "不能和「{titles}」一起選",
+    "groupName": "這一區的名稱",
+    "advanced": "進階設定",
+    "advancedHint": "折扣碼、票券區塊、不能同時選的規則",
+    "rerun": "重新用問答建立票券",
+    "rerunHint": "會取代目前的票券；已經有人買的票會改成停售，保留報名紀錄",
+    "advancedBar": "你在進階設定，變更會自動儲存。",
+    "back": "回到票券總覽"
   }
 }

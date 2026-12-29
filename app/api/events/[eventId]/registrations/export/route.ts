@@ -75,9 +75,12 @@ export async function GET(request: Request, { params }: Params) {
 
   if (paymentStatus !== "all") {
     whereConditions.push(
-      eq(
+      // 被退回的人一樣還沒付款，「未付款」要列得到他們，也才跟統計的筆數一致
+      inArray(
         eventRegistrations.paymentStatus,
-        paymentStatus as "pending" | "reported" | "confirmed" | "rejected" | "refunded"
+        paymentStatus === "pending"
+          ? ["pending", "rejected"]
+          : [paymentStatus as "reported" | "confirmed" | "rejected" | "refunded"]
       )
     );
   }
