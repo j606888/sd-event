@@ -20,12 +20,6 @@ export default function ScanPage() {
   const [showScanner, setShowScanner] = useState(true);
   const [walkInOpen, setWalkInOpen] = useState(false);
 
-  const handleScanSuccess = (attendeeId: number, attendeeName: string) => {
-    // Scanner will show success message
-    // The scanner component handles the UI feedback
-    console.log(`Checked in: ${attendeeName} (ID: ${attendeeId})`);
-  };
-
   const handleClose = () => {
     router.back();
   };
@@ -61,7 +55,6 @@ export default function ScanPage() {
         <QRScanner
           eventId={eventId}
           canSeeMoney={isAdmin}
-          onScanSuccess={handleScanSuccess}
           onClose={handleClose}
           onWalkIn={() => setWalkInOpen(true)}
         />

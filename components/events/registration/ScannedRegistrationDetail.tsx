@@ -1,6 +1,5 @@
 "use client";
 
-import { useState, useEffect } from "react";
 import { ChevronLeft, CheckCircle2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
@@ -17,57 +16,23 @@ type ScannedRegistrationDetailProps = {
    */
   canSeeMoney?: boolean;
   onBack: () => void;
-  onCheckIn: (attendeeId: number) => Promise<void>;
-  backLabel?: string;
+  /** 打開入場確認畫面；真正寫入要等按下「確定入場」 */
+  onRequestCheckIn: () => void;
 };
 
 export function ScannedRegistrationDetail({
   registration,
   canSeeMoney = true,
   onBack,
-  onCheckIn,
-  backLabel,
+  onRequestCheckIn,
 }: ScannedRegistrationDetailProps) {
   const t = useTranslations("registration");
-  const tCommon = useTranslations("common");
-  const [checkingIn, setCheckingIn] = useState<number | null>(null);
-  const [localAttendees, setLocalAttendees] = useState(registration.attendees);
-
-  // Sync local state with prop changes (e.g., after parent refreshes data)
-  useEffect(() => {
-    setLocalAttendees(registration.attendees);
-  }, [registration.attendees]);
-
-  const handleCheckIn = async (attendeeId: number) => {
-    setCheckingIn(attendeeId);
-    try {
-      await onCheckIn(attendeeId);
-      // Update local state
-      setLocalAttendees((prev) =>
-        prev.map((a) =>
-          a.id === attendeeId
-            ? { ...a, checkedIn: true, checkedInAt: new Date().toISOString() }
-            : a
-        )
-      );
-    } catch (err) {
-      console.error("Check-in failed:", err);
-    } finally {
-      setCheckingIn(null);
-    }
-  };
-
-  const requestCheckIn = async (attendeeId: number) => {
-    if (registration.paymentStatus !== "confirmed") {
-      const shouldProceed = window.confirm(t("scan.unpaidConfirm"));
-      if (!shouldProceed) return;
-    }
-    await handleCheckIn(attendeeId);
-  };
-
-  const attendeeCount = localAttendees.length;
+  const tDoor = useTranslations("events.door");
+  const { attendees } = registration;
+  const attendeeCount = attendees.length;
+  const waiting = attendees.filter((a) => !a.checkedIn).length;
   const refunded = registration.paymentStatus === "refunded";
-  const allCheckedIn = localAttendees.every((a) => a.checkedIn);
+  const allCheckedIn = waiting === 0;
 
   return (
     <div className="space-y-6">
@@ -78,7 +43,7 @@ export function ScannedRegistrationDetail({
           className="flex items-center gap-2 text-gray-600 hover:text-gray-900"
         >
           <ChevronLeft className="w-4 h-4" />
-          <span className="text-sm">{backLabel ?? t("scan.backToScanner")}</span>
+          <span className="text-sm">{t("scan.backToScanner")}</span>
         </button>
       </div>
 
@@ -144,7 +109,7 @@ export function ScannedRegistrationDetail({
       <div className="space-y-3">
         <h3 className="font-semibold text-gray-900">{t("scan.attendeesHeading")}</h3>
         <div className="space-y-2">
-          {localAttendees.map((attendee) => (
+          {attendees.map((attendee) => (
             <div
               key={attendee.id}
               className="flex items-center justify-between p-3 rounded-lg bg-gray-50 border border-gray-200"
@@ -163,19 +128,30 @@ export function ScannedRegistrationDetail({
                 </div>
               ) : refunded ? (
                 <span className="text-xs text-muted-ink">{t("refunded")}</span>
-              ) : (
-                <Button
-                  onClick={() => requestCheckIn(attendee.id)}
-                  disabled={checkingIn === attendee.id}
-                  size="sm"
-                  className="bg-brand text-ink hover:bg-brand-hover h-8 px-3 text-xs"
-                >
-                  {checkingIn === attendee.id ? tCommon("processing") : t("checkIn")}
-                </Button>
-              )}
+              ) : null}
             </div>
           ))}
         </div>
+      </div>
+
+      <div className="flex flex-col gap-2">
+        {waiting > 0 && !refunded && (
+          <Button
+            type="button"
+            onClick={onRequestCheckIn}
+            className="h-14 w-full rounded-2xl bg-brand text-lg font-bold text-ink hover:bg-brand-hover"
+          >
+            {waiting > 1 ? tDoor("checkInCount", { count: waiting }) : tDoor("checkIn")}
+          </Button>
+        )}
+        <Button
+          type="button"
+          variant={allCheckedIn || refunded ? "default" : "outline"}
+          onClick={onBack}
+          className="h-12 w-full rounded-xl text-[15px] font-semibold"
+        >
+          {t("scan.next")}
+        </Button>
       </div>
     </div>
   );

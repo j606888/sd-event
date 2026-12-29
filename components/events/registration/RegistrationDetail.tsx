@@ -189,6 +189,7 @@ export function RegistrationDetail({
   const isPanel = layout === "panel";
   const t = useTranslations("registration");
   const tCommon = useTranslations("common");
+  const tDoor = useTranslations("events.door");
   const locale = useLocale();
   const readOnly = useReadOnly();
   const [updating, setUpdating] = useState(false);
@@ -199,7 +200,7 @@ export function RegistrationDetail({
   const [checkingInAll, setCheckingInAll] = useState(false);
   const [checkInError, setCheckInError] = useState<string | null>(null);
   const [undoingId, setUndoingId] = useState<number | null>(null);
-  /** 未確認收款時，入場要先跳確認；記住是哪一位（null = 全部） */
+  /** 入場一律先跳確認；記住是哪一位（null = 全部） */
   const [pendingCheckIn, setPendingCheckIn] = useState<
     { attendeeId: number | null } | null
   >(null);
@@ -253,14 +254,12 @@ export function RegistrationDetail({
     }
   };
 
-  /** 未確認收款就要放人進場時，先確認一次（原本是 window.confirm） */
-  const requestCheckIn = (attendeeId: number | null) => {
-    if (!paymentConfirmed) {
-      setPendingCheckIn({ attendeeId });
-      return;
-    }
-    void runCheckIn(attendeeId);
-  };
+  /** 按「入場」只打開確認，按了「確定入場」才寫入（與驗票入場、掃 QR Code 一致） */
+  const requestCheckIn = (attendeeId: number | null) => setPendingCheckIn({ attendeeId });
+  const pendingNames = notCheckedIn
+    .filter((a) => pendingCheckIn?.attendeeId == null || a.id === pendingCheckIn.attendeeId)
+    .map((a) => a.name)
+    .join(tDoor("nameSeparator"));
 
   const handleConfirmPayment = async () => {
     setUpdating(true);
@@ -897,13 +896,16 @@ export function RegistrationDetail({
         }}
       />
 
-      {/* 未確認收款仍要入場 */}
+      {/* 入場前確認；未確認收款時多提醒一句 */}
       <ConfirmActionDrawer
         open={pendingCheckIn !== null}
         onClose={() => setPendingCheckIn(null)}
-        title={t("detail.unpaidCheckInDrawer.title")}
-        description={t("detail.unpaidCheckInDrawer.description")}
-        confirmLabel={t("detail.unpaidCheckInDrawer.confirm")}
+        title={t(paymentConfirmed ? "detail.checkInDrawer.title" : "detail.unpaidCheckInDrawer.title")}
+        description={t(
+          paymentConfirmed ? "detail.checkInDrawer.description" : "detail.unpaidCheckInDrawer.description"
+        )}
+        summary={pendingNames}
+        confirmLabel={paymentConfirmed ? tDoor("sheet.confirm") : t("detail.unpaidCheckInDrawer.confirm")}
         pendingLabel={tCommon("processing")}
         onConfirm={async () => {
           const target = pendingCheckIn;

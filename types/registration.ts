@@ -178,7 +178,7 @@ export type ScannedRegistration = {
   registrationKey: string;
   contactName: string;
   totalAmount?: number;
-  paymentStatus: string;
+  paymentStatus: PaymentStatus;
   purchaseItem: PurchaseItem | null;
   purchaseItems?: PurchaseItem[];
   /** 活動的參加者勾選項目名稱；null = 未使用 */

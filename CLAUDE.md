@@ -28,7 +28,7 @@ What it does well, and why each piece exists:
 - **Two daily tabs on the event page** — 報名狀況 (`registrations`: who signed up, payment status) and
   驗票入場 (`door`, `components/events/door/`: search by name/email/phone, scan, walk-in, check in). The page
   opens on 驗票入場 on the event day (`lib/event-day.ts`) and always for staff. Tapping 入場 only opens
-  `CheckInSheet`; nothing is written until 確定入場. Brand colour is reserved for things you can tap — never
+  `CheckInSheet` (scanning a QR code opens the same sheet); nothing is written until 確定入場. Brand colour is reserved for things you can tap — never
   use it as the background of an info number.
 - **Ticket settings are read-first** — existing tickets open in `TicketSummary`; the full editor sits behind
   進階設定.

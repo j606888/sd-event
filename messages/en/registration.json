@@ -99,6 +99,10 @@
       "title": "Payment not confirmed",
       "description": "Payment for this registration hasn't been confirmed yet. Check in anyway?",
       "confirm": "Check in anyway"
+    },
+    "checkInDrawer": {
+      "title": "Check in now?",
+      "description": "Make sure this is the right person. You can undo it afterwards."
     }
   },
   "refund": {
@@ -120,15 +124,12 @@
     "loadFailed": "Couldn't load the registration",
     "wrongEvent": "This QR code is for a different event",
     "invalidData": "Invalid registration data",
-    "checkInFailed": "Check-in failed",
-    "attendeeFallback": "Attendee",
     "invalidQr": "Invalid QR code",
     "cameraFailed": "Can't start the camera. Please allow camera access.",
     "retry": "Retry",
     "aimHint": "Point the camera at the QR code",
     "walkIn": "Walk-in",
     "backToScanner": "Back to scanner",
-    "unpaidConfirm": "Payment for this registration isn't confirmed. Check this attendee in anyway?",
     "people": "{count, plural, one {# person} other {# people}}",
     "peopleWithAmount": "{count, plural, one {# person} other {# people}} · NT${amount}",
     "allCheckedIn": "All checked in",
@@ -136,7 +137,8 @@
     "attendeesHeading": "Attendees",
     "invalidEventId": "Invalid event ID",
     "readOnlyTitle": "Read-only while viewing as another user",
-    "readOnlyBody": "QR check-in isn't available."
+    "readOnlyBody": "QR check-in isn't available.",
+    "next": "Scan next"
   },
   "form": {
     "attendeesHeading": "Attendees",
