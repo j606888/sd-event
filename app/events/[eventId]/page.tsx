@@ -237,6 +237,9 @@ function EventDetailPageInner() {
   const sourcePayments =
     source === "online" || source === "offline" ? stats?.bySource[source].payments : stats?.paymentCounts;
 
+  const sourceAttendees =
+    source === "online" || source === "offline" ? stats?.bySource[source].attendees : stats?.totalAttendees;
+
   const openDetail = (ref: EntryRef) => {
     setAddedNotice(null);
     openEntry(ref);
@@ -434,8 +437,8 @@ function EventDetailPageInner() {
               >
                 {publishing ? t("publishing") : t("publish")}
               </button>
-            ) : (
-              /* 手機的現場報名在底部導覽列，這顆只給 sm 以上 */
+            ) : isAdmin && activeTab === "registrations" ? null : (
+              /* 管理員在「報名狀況」用名單上的「新增」；其他分頁 sm 以上才有這顆 */
               <button
                 type="button"
                 onClick={() => openWalkIn()}
@@ -500,13 +503,7 @@ function EventDetailPageInner() {
             )}
             {/* 明細開著時手機只看明細；桌機名單與數字列一直都在 */}
             <div className={cn(entryRef !== null && "hidden lg:block")}>
-              <EventNumbersStrip
-                eventId={eventId}
-                guestCount={allGuests.length}
-                onShowAll={() => handleStatsDrillDown({})}
-                onShowNotEntered={() => setTab("door")}
-                onShowAwaitingConfirmation={() => handleStatsDrillDown({ payment: "reported" })}
-              />
+              <EventNumbersStrip eventId={eventId} />
             </div>
             <div
               className={cn(
@@ -543,6 +540,8 @@ function EventDetailPageInner() {
                   source={source}
                   onSourceChange={setSource}
                   sourceCounts={sourceCounts}
+                  attendeeCount={sourceAttendees}
+                  refundedCount={stats?.refundedCount}
                   guests={listedGuests}
                   selectedGuestNumber={selectedGuestNumber}
                   onSelectGuest={(number) => openDetail({ kind: "guest", number })}

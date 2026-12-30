@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Search, SlidersHorizontal, X, Download, Plus, UserPlus } from "lucide-react";
+import { Search, SlidersHorizontal, X, Download, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Drawer } from "@/components/ui/drawer";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -19,17 +19,18 @@ import {
   type SourceFilter,
 } from "@/lib/registration-list-filters";
 import type { PaymentCounts } from "@/lib/event-stats-summary";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { useReadOnly } from "@/hooks/use-session";
 import {
   useUpdateRegistration,
   type PurchaseItemOption,
 } from "@/hooks/use-registrations";
-import { cn } from "@/lib/utils";
 import { RegistrationRow } from "./RegistrationRow";
 import type { EventGuest } from "@/types/guest";
 import type { Registration } from "@/types/registration";
+import { AddEntryMenu } from "./AddEntryMenu";
 import { GuestRow } from "./GuestRow";
-import { SourceFilterBar } from "./SourceFilterBar";
+import { RegistrationViewTabs, type RegistrationView } from "./RegistrationViewTabs";
 
 type RegistrationsListProps = {
   eventId: string;
@@ -42,6 +43,10 @@ type RegistrationsListProps = {
   source: SourceFilter;
   onSourceChange: (source: SourceFilter) => void;
   sourceCounts: Record<SourceFilter, number> | null;
+  /** 目前來源的報名人數（一筆報名可以有好幾人），不含隱藏與已退款 */
+  attendeeCount?: number;
+  /** 已退款的筆數：不算在人數裡，但名單上看得到 */
+  refundedCount?: number;
   /** 這一頁要列出的邀請名單（已依搜尋與篩選過濾），排在報名後面 */
   guests: EventGuest[];
   selectedGuestNumber: number | null;
@@ -103,8 +108,8 @@ function FilterPills<T extends string | number>({
   );
 }
 
-/** 付款狀況四格：對帳最常切的幾種，固定並排，手機也不用左右滑。 */
-const PAYMENT_CELLS = ["all", "reported", "pending", "confirmed"] as const satisfies readonly PaymentFilter[];
+/** 名單上方那排已經有的付款狀況 */
+const PAYMENT_TABS = ["all", "reported", "pending", "confirmed"] as const satisfies readonly PaymentFilter[];
 
 export function RegistrationsList({
   eventId,
@@ -115,6 +120,8 @@ export function RegistrationsList({
   source,
   onSourceChange,
   sourceCounts,
+  attendeeCount,
+  refundedCount = 0,
   guests,
   selectedGuestNumber,
   onSelectGuest,
@@ -144,6 +151,8 @@ export function RegistrationsList({
   const tCommon = useTranslations("common");
   const readOnly = useReadOnly();
   const [filterOpen, setFilterOpen] = useState(false);
+  // 手機的搜尋框旁邊還有篩選和新增，只放得下短的提示
+  const roomy = useMediaQuery("(min-width: 640px)");
   const searchRef = useRef<HTMLInputElement>(null);
 
   const updateRegistration = useUpdateRegistration(eventId);
@@ -173,14 +182,17 @@ export function RegistrationsList({
     }
   };
 
-  // 四格已經涵蓋的付款狀態不算，徽章只數抽屜裡才看得到的條件
-  const inCells = (PAYMENT_CELLS as readonly PaymentFilter[]).includes(paymentFilter);
-  const drawerFilterCount =
-    (inCells ? 0 : 1) +
-    (checkInFilter !== "all" ? 1 : 0) +
-    (hiddenFilter !== "non_hidden" ? 1 : 0) +
-    (couponFilter !== "all" ? 1 : 0) +
-    (purchaseItemFilter !== "all" ? 1 : 0);
+  const onlyGuests = source === "guest";
+  const inTabs = (PAYMENT_TABS as readonly PaymentFilter[]).includes(paymentFilter);
+  // 上面那排已經有的付款狀況不算，徽章只數「篩選」裡才看得到的條件。邀請名單不套用這些條件
+  const drawerFilterCount = onlyGuests
+    ? 0
+    : (source !== "all" ? 1 : 0) +
+      (inTabs ? 0 : 1) +
+      (checkInFilter !== "all" ? 1 : 0) +
+      (hiddenFilter !== "non_hidden" ? 1 : 0) +
+      (couponFilter !== "all" ? 1 : 0) +
+      (purchaseItemFilter !== "all" ? 1 : 0);
 
   const itemFilterOptions: { value: PurchaseItemFilter; label: string }[] = [
     { value: "all", label: tCommon("all") },
@@ -207,13 +219,34 @@ export function RegistrationsList({
       ? null
       : purchaseItemOptions.find((item) => item.id === purchaseItemFilter)?.name ?? null;
 
-  // stats 的 pending 含「已拒絕」，但篩選「未付款」只列 pending；被退回的人仍欠款，數字以統計為準
-  const cellCount = (key: (typeof PAYMENT_CELLS)[number]) =>
-    !paymentCounts
-      ? null
-      : key === "all"
-        ? paymentCounts.confirmed + paymentCounts.reported + paymentCounts.pending
-        : paymentCounts[key];
+  const sourceOptions = (["all", "online", "offline"] as const).map((value) => ({
+    value,
+    label:
+      value === "all" || !sourceCounts
+        ? tEvents(`source.filter.${value}`)
+        : `${tEvents(`source.filter.${value}`)} ${sourceCounts[value]}`,
+  }));
+
+  // stats 的 pending 含「已拒絕」：被退回的人仍欠款，數字以統計為準
+  const viewCounts: Partial<Record<RegistrationView, number>> = {
+    ...(sourceCounts && { all: sourceCounts[onlyGuests ? "all" : source], guest: sourceCounts.guest }),
+    ...(paymentCounts && {
+      reported: paymentCounts.reported,
+      pending: paymentCounts.pending,
+      confirmed: paymentCounts.confirmed,
+    }),
+  };
+  const view: RegistrationView | null = onlyGuests
+    ? "guest"
+    : (PAYMENT_TABS.find((key) => key === paymentFilter) ?? null);
+  const selectView = (next: RegistrationView) => {
+    if (next === "guest") {
+      onSourceChange("guest");
+      return;
+    }
+    if (onlyGuests) onSourceChange("all");
+    onPaymentFilterChange(next);
+  };
   const activeCheckInLabel =
     checkInFilter === "all"
       ? null
@@ -221,7 +254,6 @@ export function RegistrationsList({
         ? t("filters.checkIn.notAll")
         : checkInOptions.find((o) => o.value === checkInFilter)?.label ?? null;
 
-  const onlyGuests = source === "guest";
   const rows = onlyGuests ? [] : registrations;
 
   const hasQuery =
@@ -233,59 +265,43 @@ export function RegistrationsList({
     couponFilter !== "all" ||
     purchaseItemFilter !== "all";
 
-  return (
-    <div className="space-y-3">
-      {onAddOffline && onAddGuest && (
-        <div className="grid grid-cols-2 gap-2">
-          {[
-            { label: t("addOffline"), onClick: onAddOffline },
-            { label: t("addGuest"), onClick: onAddGuest },
-          ].map((action) => (
-            <button
-              key={action.label}
-              type="button"
-              onClick={action.onClick}
-              disabled={readOnly}
-              title={readOnly ? tEvents("readOnly") : undefined}
-              className="flex h-12 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-card-border bg-white text-[15px] font-bold text-ink transition-colors hover:border-ink disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              <Plus className="size-[18px]" />
-              <span>{action.label}</span>
-            </button>
-          ))}
-        </div>
-      )}
-      <SourceFilterBar value={source} onChange={onSourceChange} counts={sourceCounts} />
-      {/* 邀請名單不用付款 */}
-      {!onlyGuests && (
-      <div className="grid grid-cols-4 gap-2" role="group" aria-label={t("paymentCellsAria")}>
-        {PAYMENT_CELLS.map((key) => {
-          const active = paymentFilter === key;
-          const n = cellCount(key);
-          return (
-            <button
-              key={key}
-              type="button"
-              aria-pressed={active}
-              onClick={() => onPaymentFilterChange(key)}
-              className={cn(
-                "flex min-h-14 cursor-pointer flex-col items-center justify-center rounded-xl border px-1 py-1.5 transition-colors sm:min-h-12 sm:flex-row sm:gap-2",
-                active ? "border-ink bg-ink text-white" : "border-card-border bg-white text-ink hover:border-ink"
-              )}
-            >
-              {n != null && (
-                <span className="font-display text-lg leading-tight font-bold tabular-nums">{n}</span>
-              )}
-              <span className={cn("text-center text-[13px] leading-tight", !active && "text-muted-ink")}>
-                {t(`paymentCells.${key}`)}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-      )}
+  // 沒有任何條件（來源除外）時寫出筆數與人數，兩個數字不一樣才不會以為算錯
+  const unfiltered =
+    !searchQuery.trim() &&
+    paymentFilter === "all" &&
+    checkInFilter === "all" &&
+    hiddenFilter === "non_hidden" &&
+    couponFilter === "all" &&
+    purchaseItemFilter === "all";
+  const listedTotal = onlyGuests ? guests.length : matchedTotal + guests.length;
+  const summary =
+    onlyGuests && !searchQuery.trim()
+      ? t("summary.guestsOnly", { count: guests.length })
+      : unfiltered && sourceCounts && attendeeCount != null
+        ? [
+            t("summary.registrations", {
+              count: source === "all" ? sourceCounts.all - sourceCounts.guest : sourceCounts[source],
+              people: attendeeCount,
+            }),
+            source === "all" && sourceCounts.guest > 0 ? t("summary.guests", { count: sourceCounts.guest }) : null,
+            source === "all" && refundedCount > 0 ? t("summary.refunded", { count: refundedCount }) : null,
+          ]
+            .filter(Boolean)
+            .join(t("summary.separator"))
+        : t("matchedTotal", { count: listedTotal });
 
-      <div className="flex items-center gap-2">
+  return (
+    <div>
+    <div className="@container space-y-3">
+      {/* 順序：先找人、再切付款狀況；名單夠寬時併成一排，切換在左、動作在右 */}
+      <div className="flex flex-col gap-3 @4xl:flex-row @4xl:items-center @4xl:gap-2.5">
+        <RegistrationViewTabs
+          className="order-2 @4xl:order-1"
+          value={view}
+          onChange={selectView}
+          counts={viewCounts}
+        />
+        <div className="order-1 flex min-w-0 flex-1 items-center gap-2 @4xl:order-2">
         <label className="flex h-12 min-w-0 flex-1 items-center gap-3 rounded-xl border border-card-border bg-white pl-3.5 pr-1 focus-within:border-ink focus-within:ring-4 focus-within:ring-brand/25">
           <Search className="size-5 shrink-0 text-ink" strokeWidth={2.2} />
           <input
@@ -294,12 +310,12 @@ export function RegistrationsList({
             inputMode="search"
             enterKeyHint="search"
             aria-label={t("searchAria")}
-            placeholder={t("searchPlaceholder")}
+            placeholder={roomy ? t("searchPlaceholder") : t("searchPlaceholderShort")}
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
             className="h-full min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-gray-500 [&::-webkit-search-cancel-button]:hidden"
           />
-          {searchQuery.length > 0 ? (
+          {searchQuery.length > 0 && (
             <button
               type="button"
               onClick={() => {
@@ -311,37 +327,20 @@ export function RegistrationsList({
             >
               <X className="size-4" />
             </button>
-          ) : (
-            !isLoading && (
-              <span className="hidden shrink-0 pr-2.5 text-xs text-muted-ink tabular-nums sm:inline">
-                {t("matchedTotal", { count: onlyGuests ? guests.length : matchedTotal + guests.length })}
-              </span>
-            )
           )}
         </label>
-        {onExportCsv && !onlyGuests && (
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onExportCsv}
-            disabled={registrations.length === 0}
-            aria-label={t("exportAria")}
-            className="hidden h-12 shrink-0 gap-1.5 rounded-xl px-3.5 sm:inline-flex"
-          >
-            <Download className="size-4" />
-            <span>{tCommon("export")}</span>
-          </Button>
-        )}
-        {!onlyGuests && (
         <div className="relative shrink-0">
+          {/* 邀請名單沒有這些條件可以篩，停用但不拿掉，切換時按鈕才不會跳位置 */}
           <Button
             type="button"
             variant="outline"
             onClick={() => setFilterOpen(true)}
+            disabled={onlyGuests}
             aria-label={t("moreFilters")}
-            className="size-12 rounded-xl p-0"
+            className="h-12 w-12 gap-2 rounded-xl p-0 text-[15px] @2xl:w-auto @2xl:px-4"
           >
             <SlidersHorizontal className="size-4" />
+            <span className="hidden @2xl:inline">{t("filterButton")}</span>
           </Button>
           {drawerFilterCount > 0 && (
             <span className="absolute -top-1 -right-1 flex size-4 items-center justify-center rounded-full bg-ink text-[10px] font-semibold text-white">
@@ -349,11 +348,54 @@ export function RegistrationsList({
             </span>
           )}
         </div>
+        {onAddOffline && onAddGuest && (
+          <AddEntryMenu
+            disabled={readOnly}
+            onWalkIn={onWalkIn}
+            onAddOffline={onAddOffline}
+            onAddGuest={onAddGuest}
+          />
         )}
+        </div>
       </div>
 
+      {!isLoading && (
+        <div className="flex min-h-6 items-center justify-between gap-3 text-[13px] text-muted-ink">
+          <span className="tabular-nums">{summary}</span>
+          {onExportCsv && !onlyGuests && registrations.length > 0 && (
+            <button
+              type="button"
+              onClick={onExportCsv}
+              aria-label={t("exportAria")}
+              className="hidden shrink-0 cursor-pointer items-center gap-1.5 text-sm font-semibold text-brand-strong hover:underline sm:inline-flex"
+            >
+              <Download className="size-4" />
+              <span>{t("exportList")}</span>
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* 來源收在「篩選」裡，生效時要看得出來，也能直接清掉 */}
+      {(source === "online" || source === "offline") && (
+        <div className="flex items-center gap-2 text-sm text-gray-500">
+          <span>{t("filterDrawer.source")}</span>
+          <span className="inline-flex items-center gap-1 rounded-full bg-brand-soft py-1 pr-1.5 pl-3 text-xs font-medium text-brand-strong">
+            <span>{tEvents(`source.filter.${source}`)}</span>
+            <button
+              type="button"
+              onClick={() => onSourceChange("all")}
+              className="cursor-pointer rounded-full p-0.5 hover:bg-brand/30"
+              aria-label={t("clearSourceFilter")}
+            >
+              <X className="size-3.5" />
+            </button>
+          </span>
+        </div>
+      )}
+
       {/* 從統計頁跳過來時看得出目前只列了哪些人 */}
-      {activeCheckInLabel && (
+      {!onlyGuests && activeCheckInLabel && (
         <div className="flex items-center gap-2 text-sm text-gray-500">
           <span>{t("filterDrawer.checkIn")}</span>
           <span className="inline-flex items-center gap-1 rounded-full bg-brand-soft py-1 pr-1.5 pl-3 text-xs font-medium text-brand-strong">
@@ -371,7 +413,7 @@ export function RegistrationsList({
       )}
 
       {/* 項目篩選生效時明確標示，從統計頁跳過來才看得出目前在看哪個項目 */}
-      {activeItemName && (
+      {!onlyGuests && activeItemName && (
         <div className="flex items-center gap-2 text-sm text-gray-500">
           <span>{t("itemFilterLabel")}</span>
           <span className="inline-flex items-center gap-1 rounded-full bg-brand-soft py-1 pr-1.5 pl-3 text-xs font-medium text-brand-strong">
@@ -394,66 +436,6 @@ export function RegistrationsList({
           <span>{actionError}</span>
         </p>
       )}
-
-      {/* Filter Drawer */}
-      <Drawer open={filterOpen} onClose={() => setFilterOpen(false)} title={t("filterDrawer.title")}>
-        <div className="flex justify-end -mt-1 mb-2">
-          <button
-            type="button"
-            onClick={() => setFilterOpen(false)}
-            className="p-2 text-gray-400 hover:text-gray-600 rounded-full"
-            aria-label={tCommon("close")}
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-        <div className="space-y-6">
-          <div>
-            <h3 className="text-sm font-medium text-gray-700 mb-2">{t("filterDrawer.payment")}</h3>
-            <FilterPills
-              options={paymentOptions}
-              value={paymentFilter}
-              onChange={onPaymentFilterChange}
-            />
-          </div>
-          {purchaseItemOptions.length > 0 && (
-            <div>
-              <h3 className="text-sm font-medium text-gray-700 mb-2">{t("filterDrawer.item")}</h3>
-              <FilterPills
-                options={itemFilterOptions}
-                value={purchaseItemFilter}
-                onChange={onPurchaseItemFilterChange}
-              />
-            </div>
-          )}
-          <div>
-            <h3 className="text-sm font-medium text-gray-700 mb-2">{t("filterDrawer.checkIn")}</h3>
-            <FilterPills
-              options={checkInOptions}
-              value={checkInFilter}
-              onChange={onCheckInFilterChange}
-            />
-          </div>
-          {canManage && (
-            <div>
-              <h3 className="text-sm font-medium text-gray-700 mb-2">{t("filterDrawer.coupon")}</h3>
-              <FilterPills
-                options={couponOptions}
-                value={couponFilter}
-                onChange={onCouponFilterChange}
-              />
-            </div>
-          )}
-          <div>
-            <h3 className="text-sm font-medium text-gray-700 mb-2">{t("filterDrawer.hidden")}</h3>
-            <FilterPills
-              options={hiddenOptions}
-              value={hiddenFilter}
-              onChange={onHiddenFilterChange}
-            />
-          </div>
-        </div>
-      </Drawer>
 
       {/* Registrations List */}
       {isLoading ? (
@@ -508,6 +490,75 @@ export function RegistrationsList({
           ))}
         </div>
       )}
+    </div>
+
+      {/* 放在 @container 外面：container 會把裡面 fixed 的抽屜框在自己範圍內 */}
+      <Drawer
+        open={filterOpen}
+        onClose={() => setFilterOpen(false)}
+        title={t("filterDrawer.title")}
+        showClose
+        footer={
+          <Button
+            type="button"
+            className="h-12 w-full rounded-xl text-base font-bold"
+            onClick={() => setFilterOpen(false)}
+          >
+            {t("filterDrawer.show", { count: matchedTotal })}
+          </Button>
+        }
+      >
+        <div className="space-y-6">
+          <div>
+            <h3 className="text-sm font-medium text-gray-700 mb-2">{t("filterDrawer.source")}</h3>
+            <FilterPills options={sourceOptions} value={onlyGuests ? "all" : source} onChange={onSourceChange} />
+          </div>
+          <div>
+            <h3 className="text-sm font-medium text-gray-700 mb-2">{t("filterDrawer.payment")}</h3>
+            <FilterPills
+              options={paymentOptions}
+              value={paymentFilter}
+              onChange={onPaymentFilterChange}
+            />
+          </div>
+          {purchaseItemOptions.length > 0 && (
+            <div>
+              <h3 className="text-sm font-medium text-gray-700 mb-2">{t("filterDrawer.item")}</h3>
+              <FilterPills
+                options={itemFilterOptions}
+                value={purchaseItemFilter}
+                onChange={onPurchaseItemFilterChange}
+              />
+            </div>
+          )}
+          <div>
+            <h3 className="text-sm font-medium text-gray-700 mb-2">{t("filterDrawer.checkIn")}</h3>
+            <FilterPills
+              options={checkInOptions}
+              value={checkInFilter}
+              onChange={onCheckInFilterChange}
+            />
+          </div>
+          {canManage && (
+            <div>
+              <h3 className="text-sm font-medium text-gray-700 mb-2">{t("filterDrawer.coupon")}</h3>
+              <FilterPills
+                options={couponOptions}
+                value={couponFilter}
+                onChange={onCouponFilterChange}
+              />
+            </div>
+          )}
+          <div>
+            <h3 className="text-sm font-medium text-gray-700 mb-2">{t("filterDrawer.hidden")}</h3>
+            <FilterPills
+              options={hiddenOptions}
+              value={hiddenFilter}
+              onChange={onHiddenFilterChange}
+            />
+          </div>
+        </div>
+      </Drawer>
     </div>
   );
 }
