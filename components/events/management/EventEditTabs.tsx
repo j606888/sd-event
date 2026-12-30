@@ -1,131 +1,115 @@
 "use client";
 
+import { useCallback, useEffect, useRef } from "react";
 import { useTranslations } from "next-intl";
-import { Button } from "@/components/ui/button";
-import { BasicInfoLayout } from "./BasicInfoLayout";
+import { useQueryClient } from "@tanstack/react-query";
+import { EditScreen } from "./EditScreen";
 import { EventFormDrawers } from "./EventFormDrawers";
-import { TicketSettings } from "./tickets/TicketSettings";
-import { useEventForm, type EventFormInitialData } from "@/hooks/use-event-form";
+import { EventInfoEditor } from "./EventInfoEditor";
+import { EventInfoView } from "./EventInfoView";
+import { TicketsTab } from "./tickets/TicketsTab";
+import type { EventData } from "@/hooks/use-event-detail";
+import { useEventForm } from "@/hooks/use-event-form";
 import { useReadOnly } from "@/hooks/use-session";
+import { useTicketDrafts } from "@/hooks/use-ticket-drafts";
 import type { EventTabId } from "@/hooks/use-tab-param";
 
+export type EditingTab = "basic" | "tickets" | null;
+
 type EventEditTabsProps = {
-  teamId: number;
-  eventId: number;
-  initialData: EventFormInitialData;
+  event: EventData;
   activeTab: EventTabId;
   setTab: (tab: EventTabId) => void;
-  onSaveSuccess?: () => void;
+  /** 正在編輯哪一頁；null = 都在看 */
+  editing: EditingTab;
+  setEditing: (editing: EditingTab) => void;
 };
 
 /**
- * 編輯模式的表單分頁殼：基本資訊（含主辦與收款）／票券設定。
- * useEventForm 只在這裡實例化一次；兩個面板全程 mounted、用 hidden 切換，
- * 未儲存的編輯在切分頁時不會消失。
- * 儲存語意：基本資訊需按「儲存變更」；票券設定即時自動儲存。
+ * 「票券」與「活動資訊」兩頁：平常都是看的，按「編輯」才換成蓋滿畫面的編輯畫面，
+ * 按「儲存」才生效，儲存或取消後才離開。
  */
-export function EventEditTabs({
-  teamId,
-  eventId,
-  initialData,
-  activeTab,
-  setTab,
-  onSaveSuccess,
-}: EventEditTabsProps) {
-  const t = useTranslations("eventForm.editTabs");
-  const tCommon = useTranslations("common");
+export function EventEditTabs({ event, activeTab, setTab, editing, setEditing }: EventEditTabsProps) {
+  const t = useTranslations("eventForm.editScreen");
   const readOnly = useReadOnly();
-  const form = useEventForm({
-    mode: "edit",
-    teamId,
-    eventId,
-    initialData,
-    onSaveSuccess,
-  });
+  const queryClient = useQueryClient();
+  const form = useEventForm({ teamId: event.teamId, eventId: event.id, initialData: event });
+  const tickets = useTicketDrafts(event.id);
 
-  const { title, locationId, bankInfoId, saveError, saving, basicDirty, handleSubmit } = form;
+  // 活動資料更新、打開或離開編輯畫面時，欄位都回到上次存好的內容；正在編輯時不動
+  const { reset } = form;
+  const editingInfo = editing === "basic";
+  const editingInfoRef = useRef(editingInfo);
+  useEffect(() => {
+    const wasEditing = editingInfoRef.current;
+    editingInfoRef.current = editingInfo;
+    if (!wasEditing || !editingInfo) reset();
+  }, [editingInfo, reset]);
 
-  // 送出前若必填欄位缺漏，先切到含該欄位的分頁，讓使用者看得到錯誤
-  const onSubmit = (e: React.FormEvent<HTMLFormElement>) => {
-    if (!title.trim() || !locationId || !bankInfoId) {
-      setTab("basic");
+  // 已賣出張數會一直變，切到票券頁就重新讀一次（編輯中不重讀，免得蓋掉修改）
+  const { reload } = tickets;
+  const viewingTickets = activeTab === "tickets" && editing === null;
+  useEffect(() => {
+    if (viewingTickets) void reload();
+  }, [viewingTickets, reload]);
+
+  const close = useCallback(() => setEditing(null), [setEditing]);
+
+  const saveInfo = async () => {
+    if (!form.dirty) {
+      close();
+      return;
     }
-    handleSubmit(e);
+    const saved = await form.save();
+    if (!saved) return;
+    queryClient.setQueryData(["event", String(event.id)], (prev: EventData | undefined) =>
+      prev ? { ...prev, ...saved } : prev
+    );
+    queryClient.invalidateQueries({ queryKey: ["events"] });
+    close();
   };
-
-  const saveButton = (className: string) => (
-    <Button
-      type="submit"
-      className={className}
-      disabled={saving || readOnly}
-      title={readOnly ? t("readOnlyTitle") : undefined}
-    >
-      {saving ? tCommon("saving") : tCommon("saveChanges")}
-    </Button>
-  );
-  const dirty = basicDirty && !saving && !readOnly;
-
-  // sm 以上：儲存列在表單最上方並黏住，改了哪裡都不用滑到底才能存
-  const saveBar = (
-    <div
-      className={`sticky top-0 z-10 hidden items-center gap-3 rounded-2xl border py-1.5 pl-4 pr-1.5 sm:flex ${
-        dirty ? "border-butter bg-butter-soft" : "border-card-border bg-white"
-      }`}
-    >
-      <span
-        className={`flex flex-1 items-center gap-2 text-[13px] font-medium ${
-          dirty ? "text-butter-ink" : "text-muted-ink"
-        }`}
-      >
-        <span
-          className={`size-2 shrink-0 rounded-full ${dirty ? "bg-butter" : "bg-brand"}`}
-          aria-hidden
-        />
-        <span>
-          {readOnly ? t("readOnly") : dirty ? t("unsaved") : t("saveHint")}
-        </span>
-      </span>
-      {saveButton("h-9 rounded-xl px-7 font-bold")}
-    </div>
-  );
-
-  // 手機：sticky 在底部導覽列上方
-  const saveFooter = (
-    <div className="sticky bottom-[calc(3.25rem+env(safe-area-inset-bottom))] z-10 -mx-4 flex flex-col gap-1.5 border-t border-hairline bg-surface/95 px-4 py-3 backdrop-blur sm:hidden">
-      {saveButton("w-full font-bold")}
-      {readOnly && (
-        <p className="text-xs text-butter-ink">{t("readOnly")}</p>
-      )}
-      {dirty && <p className="text-xs text-butter-ink">{t("unsaved")}</p>}
-    </div>
-  );
-
-  const errorBanner = saveError ? (
-    <p className="flex items-center gap-1.5 text-sm text-red-600">
-      <span className="size-1.5 shrink-0 rounded-full bg-red-500" aria-hidden />
-      <span>{saveError}</span>
-    </p>
-  ) : null;
 
   return (
     <div className="w-full">
-      {/* 基本資訊（含主辦與收款） */}
-      <form
-        className={`max-w-6xl flex-col gap-3.5 ${activeTab === "basic" ? "flex" : "hidden"}`}
-        onSubmit={onSubmit}
-      >
-        {saveBar}
-        {errorBanner}
-        <BasicInfoLayout mode="edit" form={form} />
-        {saveFooter}
-      </form>
+      {activeTab === "basic" && (
+        <EventInfoView
+          event={event}
+          lists={form}
+          ticketNames={
+            tickets.status === "ready"
+              ? tickets.saved.purchaseItems.filter((i) => !i.hidden).map((i) => i.name)
+              : null
+          }
+          readOnly={readOnly}
+          onEdit={() => setEditing("basic")}
+          onViewTickets={() => setTab("tickets")}
+        />
+      )}
+      {activeTab === "basic" && editingInfo && (
+        <EditScreen
+          title={t("infoTitle")}
+          eventTitle={event.title}
+          dirty={form.dirty}
+          saving={form.saving}
+          error={form.saveError}
+          onCancel={close}
+          onSave={saveInfo}
+        >
+          <EventInfoEditor form={form} />
+          <EventFormDrawers teamId={event.teamId} form={form} />
+        </EditScreen>
+      )}
 
-      {/* 票券設定（自動儲存，無送出按鈕） */}
-      <div className={activeTab === "tickets" ? "" : "hidden"}>
-        <TicketSettings mode="edit" form={form} />
-      </div>
-
-      <EventFormDrawers mode="edit" teamId={teamId} eventId={eventId} form={form} />
+      {activeTab === "tickets" && (
+        <TicketsTab
+          event={event}
+          tickets={tickets}
+          locations={form.locations}
+          readOnly={readOnly}
+          editing={editing === "tickets"}
+          setEditing={(on) => setEditing(on ? "tickets" : null)}
+        />
+      )}
     </div>
   );
 }

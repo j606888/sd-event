@@ -26,6 +26,7 @@ import {
   type PurchaseItemOption,
 } from "@/hooks/use-registrations";
 import { RegistrationRow } from "./RegistrationRow";
+import { RegistrationTableHeader } from "./RegistrationTableHeader";
 import type { EventGuest } from "@/types/guest";
 import type { Registration } from "@/types/registration";
 import { AddEntryMenu } from "./AddEntryMenu";
@@ -467,7 +468,9 @@ export function RegistrationsList({
         </div>
       ) : (
         // @container：桌機開著右側明細時名單會變窄，列的排版要跟著名單寬度而不是視窗寬度
-        <div className="@container space-y-1.5">
+        <div className="@container">
+        <div className="flex flex-col gap-1.5 @2xl:gap-0 @2xl:overflow-hidden @2xl:rounded-2xl @2xl:border @2xl:border-card-border @2xl:bg-white">
+          <RegistrationTableHeader canManage={canManage} />
           {rows.map((reg) => (
             <RegistrationRow
               key={reg.id}
@@ -484,10 +487,12 @@ export function RegistrationsList({
             <GuestRow
               key={`g${guest.id}`}
               guest={guest}
+              canManage={canManage}
               selected={guest.number === selectedGuestNumber}
               onSelect={() => onSelectGuest(guest.number)}
             />
           ))}
+        </div>
         </div>
       )}
     </div>

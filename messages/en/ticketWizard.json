@@ -2,9 +2,7 @@
   "start": {
     "title": "Set up tickets by answering questions",
     "description": "Answer a few questions and we'll set up your Full Pass, Day Pass, single classes, parties and early-bird prices — no need to figure out blocks and exclusion rules yourself.",
-    "button": "Get started",
-    "outOfSync": "These tickets were changed in advanced mode, so the advanced settings below are what's live. To manage them with the ticket wizard again, run it again (it replaces the current setup).",
-    "rerun": "Run the wizard again"
+    "button": "Get started"
   },
   "header": {
     "title": "Ticket wizard",
@@ -246,37 +244,6 @@
     "groupEntry": "Entry",
     "singleClass": "Class ticket"
   },
-  "overview": {
-    "rerun": "Start the wizard over",
-    "advanced": "Advanced mode",
-    "advancedBar": "You're in advanced mode. Changes here take over from the ticket plan.",
-    "backToPlan": "Back to the ticket plan",
-    "title": "Ticket plan",
-    "nowTier": "Currently {tier}",
-    "nowTierUntil": "Currently {tier} · prices change after {date}",
-    "createHint": "Tickets go on sale like this once the event is created.",
-    "sold": "Sold",
-    "bundleSold": "{count, plural, one {# pair} other {# pairs}}",
-    "hiddenItems": "{count, plural, one {# more ticket is} other {# more tickets are}} off sale but kept for existing registrations — see advanced mode.",
-    "builtTitle": "What the wizard set up",
-    "builtHint": "This is what you'd see in advanced mode. You usually don't need to touch it.",
-    "builtTiers": "Price tiers",
-    "builtTiersValue": "{count, plural, one {# tier} other {# tiers}}",
-    "builtGroup": "Block \"{title}\"",
-    "builtGroupValue": "{mode} · {required} · {count, plural, one {# ticket} other {# tickets}}",
-    "single": "Pick one",
-    "multiple": "Pick any",
-    "required": "Required",
-    "optional": "Optional",
-    "builtExclusions": "Exclusions",
-    "builtCoupon": "Discount code",
-    "helpTitle": "Selling it some other way?",
-    "helpBody": "Tell me how you'd like to sell — ",
-    "helpLink": "message @damn.dingding on Instagram",
-    "growTitle": "Adding classes or a party?",
-    "growBody": "This ticket stays as one of the classes, so people who already registered aren't affected.",
-    "growButton": "Change what you sell"
-  },
   "rail": {
     "tickets": "{count, plural, one {# ticket} other {# tickets}}",
     "tiers": "{count, plural, one {# tier} other {# tiers}}, switching automatically",
@@ -301,5 +268,14 @@
     "until": "On sale until",
     "noEnd": "No end date",
     "tiered": "Raise the price in stages"
+  },
+  "overview": {
+    "title": "Ticket plan",
+    "sold": "Sold",
+    "bundleSold": "{count, plural, one {# pair} other {# pairs}}",
+    "single": "Pick one",
+    "multiple": "Pick any",
+    "required": "Required",
+    "optional": "Optional"
   }
 }

@@ -5,8 +5,10 @@ import {
   type TierPriceRef,
 } from "./ticket-draft-prices";
 
+type Price = TierPriceRef & { amount: number };
+
 /** create 模式：時段還沒存檔，價格用 tierDraftIndex 指涉 */
-const draftPrices: TierPriceRef[] = [
+const draftPrices: Price[] = [
   { tierDraftIndex: 0, amount: 3000 },
   { tierDraftIndex: 1, amount: 3500 },
   { tierDraftIndex: 2, amount: 4000 },
@@ -14,7 +16,7 @@ const draftPrices: TierPriceRef[] = [
 ];
 
 /** edit 模式：時段已存檔，價格用 tierId 指涉 */
-const savedPrices: TierPriceRef[] = [
+const savedPrices: Price[] = [
   { tierId: 10, amount: 3000 },
   { tierId: 11, amount: 3500 },
   { tierId: 12, amount: 4500 },

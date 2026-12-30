@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { EventEditTabs } from "@/components/events/management/EventEditTabs";
+import { EventEditTabs, type EditingTab } from "@/components/events/management/EventEditTabs";
 import { EventTabBar } from "@/components/events/management/EventTabBar";
 import { EventStats } from "@/components/events/management/EventStats";
 import { DraftChecklist, useDraftReadiness } from "@/components/events/management/DraftChecklist";
@@ -32,7 +32,7 @@ import { isEventDay } from "@/lib/event-day";
 import { getEventDateLabel } from "@/lib/format-event-date";
 import { entryLabel, entryPath, guestMatchesSearch, type EntryRef } from "@/lib/registration-number";
 import { cn } from "@/lib/utils";
-import { EVENT_TABS, FORM_TAB_IDS, STAFF_TAB_IDS, useTabParam } from "@/hooks/use-tab-param";
+import { EVENT_TABS, STAFF_TAB_IDS, useTabParam } from "@/hooks/use-tab-param";
 import {
   useRegistrations,
   useRegistrationDetail,
@@ -103,6 +103,8 @@ function EventDetailPageInner() {
   const [offlineOpen, setOfflineOpen] = useState(false);
   /** 邀請名單的表單：新增，或編輯目前開著的這一位 */
   const [guestForm, setGuestForm] = useState<"add" | "edit" | null>(null);
+  /** 正在編輯活動資訊或票券（蓋滿畫面） */
+  const [editing, setEditing] = useState<EditingTab>(null);
   const [addedNotice, setAddedNotice] = useState<string | null>(null);
 
   // Filter / search state
@@ -348,8 +350,6 @@ function EventDetailPageInner() {
     );
   }
 
-  const isFormTab = isAdmin && (FORM_TAB_IDS as readonly string[]).includes(activeTab);
-
   return (
     <div className="flex w-full max-w-7xl flex-1 flex-col">
       <div className="px-4 pt-1.5 pb-3 sm:pt-4 md:px-8 md:pt-5">
@@ -477,20 +477,15 @@ function EventDetailPageInner() {
 
       {/* Tab content（手機底部預留導覽列高度） */}
       <div className="flex-1 px-4 pt-3 pb-28 sm:pt-5 sm:pb-8 md:px-8 md:pt-6">
-        {/* 表單三分頁常駐 mounted：未儲存的編輯在切到其他分頁時不會消失 */}
+        {/* 票券與活動資訊共用讀好的資料，常駐 mounted 才不會每次切分頁都重讀 */}
         {isAdmin && (
-        <div className={isFormTab ? "" : "hidden"}>
           <EventEditTabs
-            teamId={event.teamId}
-            eventId={event.id}
-            initialData={event}
+            event={event}
             activeTab={activeTab}
             setTab={setTab}
-            onSaveSuccess={() =>
-              queryClient.invalidateQueries({ queryKey: ["event", eventId] })
-            }
+            editing={editing}
+            setEditing={setEditing}
           />
-        </div>
         )}
         {activeTab === "registrations" && (
           <div className="space-y-4">
@@ -498,7 +493,11 @@ function EventDetailPageInner() {
               <DraftChecklist
                 event={event}
                 readiness={readiness}
-                onGoTab={(tab) => setTab(tab)}
+                onGoTab={(tab) => {
+                  setTab(tab);
+                  // 從待辦清單過來就是要補資料，直接打開編輯
+                  if (tab === "basic") setEditing("basic");
+                }}
               />
             )}
             {/* 明細開著時手機只看明細；桌機名單與數字列一直都在 */}

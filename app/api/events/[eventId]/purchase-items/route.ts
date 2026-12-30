@@ -3,6 +3,7 @@ import { db } from "@/db";
 import {
   eventPurchaseItems,
   eventPurchaseItemPrices,
+  eventAttendees,
   eventRegistrations,
   eventRegistrationPurchaseItems,
 } from "@/db/schema";
@@ -13,7 +14,7 @@ import { MAX_MIN_FLAGGED, parseMinFlagged } from "@/lib/attendee-flag";
 import { apiError } from "@/lib/api-error";
 import { parseItemScheduleInput } from "@/lib/item-schedule";
 import { teamLocationIds } from "@/lib/item-schedule-data";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 
 /** 從 request body 取出合法的時段價陣列 [{ tierId, amount }] */
 function parsePrices(
@@ -72,7 +73,8 @@ export async function GET(_request: Request, { params }: Params) {
   const list = await db
     .select()
     .from(eventPurchaseItems)
-    .where(eq(eventPurchaseItems.eventId, eventId));
+    .where(eq(eventPurchaseItems.eventId, eventId))
+    .orderBy(asc(eventPurchaseItems.sortOrder), asc(eventPurchaseItems.id));
 
   // 一併帶出各項目的時段價，供管理 UI 回填
   const itemIds = list.map((i) => i.id);
@@ -144,10 +146,38 @@ export async function GET(_request: Request, { params }: Params) {
     }
   }
 
+  // 賣出幾張：一般票一位參加者一張，套票一組一張；不含隱藏與已退款
+  const soldTicketsByItem = new Map<number, number>();
+  if (soldCountByItem.size > 0) {
+    const attendeesOf = sql`(select count(*) from ${eventAttendees} where ${eventAttendees.registrationId} = ${eventRegistrations.id})`;
+    const itemId = sql<number>`coalesce(${eventRegistrationPurchaseItems.purchaseItemId}, ${eventRegistrations.purchaseItemId})`;
+    const sold = await db
+      .select({
+        itemId,
+        n: sql<number>`cast(sum(coalesce(${eventRegistrationPurchaseItems.quantity}, 1) * case when ${eventPurchaseItems.seatCount} > 1 then 1 else ${attendeesOf} end) as int)`,
+      })
+      .from(eventRegistrations)
+      .leftJoin(
+        eventRegistrationPurchaseItems,
+        eq(eventRegistrationPurchaseItems.registrationId, eventRegistrations.id)
+      )
+      .innerJoin(eventPurchaseItems, eq(eventPurchaseItems.id, itemId))
+      .where(
+        and(
+          eq(eventRegistrations.eventId, eventId),
+          eq(eventRegistrations.hidden, false),
+          ne(eventRegistrations.paymentStatus, "refunded")
+        )
+      )
+      .groupBy(itemId);
+    for (const row of sold) soldTicketsByItem.set(Number(row.itemId), Number(row.n));
+  }
+
   const purchaseItems = list.map((item) => ({
     ...item,
     prices: pricesByItem.get(item.id) ?? [],
     soldCount: soldCountByItem.get(item.id) ?? 0,
+    soldTickets: soldTicketsByItem.get(item.id) ?? 0,
   }));
 
   return NextResponse.json({ purchaseItems });

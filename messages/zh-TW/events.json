@@ -69,11 +69,10 @@
     "registrations": "報名狀況",
     "door": "驗票入場",
     "stats": "統計",
-    "tickets": "票券設定",
-    "basic": "基本資訊"
+    "tickets": "票券",
+    "basic": "活動資訊"
   },
   "tabBar": {
-    "settings": "活動設定",
     "navLabel": "活動管理分頁"
   },
   "stats": {
@@ -207,7 +206,8 @@
     "partiallyCheckedIn": "{checked}/{total} 已入場",
     "confirmPayment": "確認收款",
     "checkedIn": "已入場",
-    "receivedBy": "報給{name}"
+    "receivedBy": "報給{name}",
+    "notLeft": "沒留"
   },
   "draftChecklist": {
     "missingTitle": "還差 {count} 件事就能發布",
@@ -335,5 +335,15 @@
     "removeFailed": "移除失敗，請重試",
     "checkInFailed": "入場失敗，請重試",
     "undoFailed": "取消入場失敗，請重試"
+  },
+  "registrationTable": {
+    "number": "編號",
+    "name": "姓名",
+    "contact": "聯絡方式",
+    "phone": "電話",
+    "email": "Email",
+    "tickets": "票券",
+    "amount": "金額",
+    "payment": "付款"
   }
 }

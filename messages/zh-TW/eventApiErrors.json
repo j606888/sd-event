@@ -155,5 +155,20 @@
   "guests": {
     "nameRequired": "請填寫名字",
     "notFound": "邀請名單裡找不到這個人"
+  },
+  "ticketSave": {
+    "invalid": "票券資料不完整，請重新整理再試一次",
+    "tierNameRequired": "請填第 {n} 段的名稱",
+    "tierDeadlineRequired": "請填「{tier}」賣到哪一天",
+    "tierDeadlineOrder": "「{tier}」的截止日要晚於「{prev}」",
+    "groupNameRequired": "請填第 {n} 區的名稱",
+    "itemNameRequired": "有票券還沒填名稱",
+    "itemPriceRequired": "請填「{item}」的{tier}價格",
+    "itemNotOnSale": "「{item}」至少要在一段時間販售",
+    "itemAmountRequired": "請填「{item}」的價格",
+    "conflict": "別人剛剛改過這場活動的票券。請先取消，看過最新的內容再改一次。",
+    "itemInUse": "「{item}」已經有人報名，不能刪除，可以改成停售",
+    "seatCountLocked": "「{item}」已經有人報名，不能改每張票人數",
+    "comboPriceRequired": "請填「{group}」選 {count} 項的每一格價格"
   }
 }

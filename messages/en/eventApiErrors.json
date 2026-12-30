@@ -155,5 +155,20 @@
   "guests": {
     "nameRequired": "Please enter a name",
     "notFound": "This person is not on the guest list"
+  },
+  "ticketSave": {
+    "invalid": "The ticket data is incomplete. Please reload and try again.",
+    "tierNameRequired": "Please name period {n}",
+    "tierDeadlineRequired": "Please set the end date for “{tier}”",
+    "tierDeadlineOrder": "“{tier}” must end after “{prev}”",
+    "groupNameRequired": "Please name section {n}",
+    "itemNameRequired": "A ticket has no name",
+    "itemPriceRequired": "Please enter the {tier} price for “{item}”",
+    "itemNotOnSale": "“{item}” must be on sale in at least one period",
+    "itemAmountRequired": "Please enter the price for “{item}”",
+    "conflict": "Someone else just changed these tickets. Cancel, check the latest version and edit again.",
+    "itemInUse": "“{item}” has registrations and can't be deleted. Take it off sale instead.",
+    "seatCountLocked": "“{item}” has registrations, so its people per ticket can't change",
+    "comboPriceRequired": "Please fill in every price for picking {count} in “{group}”"
   }
 }

@@ -110,7 +110,7 @@ export async function computeTicketFingerprint(conn: Conn, eventId: number): Pro
 }
 
 /** 各項目目前綁定的「未隱藏」報名數（新模式 join 列 + 舊單選模式），只回 > 0 的 */
-async function activeRegistrationCounts(
+export async function activeRegistrationCounts(
   tx: Tx,
   eventId: number,
   itemIds: number[]

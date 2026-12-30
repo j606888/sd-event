@@ -70,10 +70,9 @@
     "door": "Check-in",
     "stats": "Stats",
     "tickets": "Tickets",
-    "basic": "Basic info"
+    "basic": "Event info"
   },
   "tabBar": {
-    "settings": "Settings",
     "navLabel": "Event management tabs"
   },
   "stats": {
@@ -207,7 +206,8 @@
     "partiallyCheckedIn": "{checked}/{total} checked in",
     "confirmPayment": "Confirm payment",
     "checkedIn": "In",
-    "receivedBy": "Via {name}"
+    "receivedBy": "Via {name}",
+    "notLeft": "Not given"
   },
   "draftChecklist": {
     "missingTitle": "{count, plural, one {# more thing} other {# more things}} before you can publish",
@@ -335,5 +335,15 @@
     "removeFailed": "Couldn't remove. Please try again.",
     "checkInFailed": "Check-in failed. Please try again.",
     "undoFailed": "Couldn't undo check-in. Please try again."
+  },
+  "registrationTable": {
+    "number": "No.",
+    "name": "Name",
+    "contact": "Contact",
+    "phone": "Phone",
+    "email": "Email",
+    "tickets": "Tickets",
+    "amount": "Amount",
+    "payment": "Payment"
   }
 }

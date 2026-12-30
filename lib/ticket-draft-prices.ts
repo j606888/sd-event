@@ -9,7 +9,6 @@
 export type TierPriceRef = {
   tierId?: number;
   tierDraftIndex?: number;
-  amount: number;
 };
 
 /**
@@ -19,12 +18,12 @@ export type TierPriceRef = {
  * 兩個條件**不能並列**：create 模式下 `p.tierId !== removedTierId` 會是
  * `undefined !== undefined`（false），會把該項目的所有時段價一起濾掉。
  */
-export function remapPricesAfterTierRemoval(
-  prices: TierPriceRef[],
+export function remapPricesAfterTierRemoval<P extends TierPriceRef>(
+  prices: P[],
   index: number,
   removedTierId?: number | null
-): TierPriceRef[] {
-  const isRemoved = (p: TierPriceRef) =>
+): P[] {
+  const isRemoved = (p: P) =>
     removedTierId != null ? p.tierId === removedTierId : p.tierDraftIndex === index;
 
   return prices
@@ -37,10 +36,7 @@ export function remapPricesAfterTierRemoval(
 }
 
 /** 在第 `index` 段插入新時段後，把該位置之後的草稿時段價往後移一格 */
-export function shiftPricesAfterTierInsert(
-  prices: TierPriceRef[],
-  index: number
-): TierPriceRef[] {
+export function shiftPricesAfterTierInsert<P extends TierPriceRef>(prices: P[], index: number): P[] {
   return prices.map((p) =>
     p.tierDraftIndex != null && p.tierDraftIndex >= index
       ? { ...p, tierDraftIndex: p.tierDraftIndex + 1 }
