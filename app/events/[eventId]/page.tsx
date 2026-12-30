@@ -13,18 +13,24 @@ import { WalkInDrawer } from "@/components/events/management/WalkInDrawer";
 import { RegistrationEditDrawer } from "@/components/events/management/RegistrationEditDrawer";
 import { RegistrationsList } from "@/components/events/registration/RegistrationsList";
 import { EventNumbersStrip } from "@/components/events/registration/EventNumbersStrip";
+import { GuestDetail } from "@/components/events/registration/GuestDetail";
+import { GuestDrawer } from "@/components/events/management/GuestDrawer";
+import { OfflineDrawer } from "@/components/events/management/OfflineDrawer";
 import { RegistrationDetail, RegistrationDetailSkeleton } from "@/components/events/registration/RegistrationDetail";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ArrowLeft, Check, Link2, UserPlus } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEvent } from "@/hooks/use-event-detail";
+import { useEntryRef } from "@/hooks/use-entry-ref";
 import { useEventStats } from "@/hooks/use-event-stats";
+import { useGuests } from "@/hooks/use-guests";
 import { useReadOnly } from "@/hooks/use-session";
 import { useTeamRole } from "@/hooks/use-team-role";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { isEventDay } from "@/lib/event-day";
 import { getEventDateLabel } from "@/lib/format-event-date";
+import { entryLabel, entryPath, guestMatchesSearch, type EntryRef } from "@/lib/registration-number";
 import { cn } from "@/lib/utils";
 import { EVENT_TABS, FORM_TAB_IDS, STAFF_TAB_IDS, useTabParam } from "@/hooks/use-tab-param";
 import {
@@ -36,7 +42,7 @@ import {
   useResendConfirmationEmail,
   useRefundRegistration,
 } from "@/hooks/use-registrations";
-import type { PaymentFilter, CheckInFilter, HiddenFilter, CouponFilter, PurchaseItemFilter } from "@/lib/registration-list-filters";
+import type { PaymentFilter, CheckInFilter, HiddenFilter, CouponFilter, PurchaseItemFilter, SourceFilter } from "@/lib/registration-list-filters";
 
 function EventDetailSkeleton() {
   return (
@@ -82,7 +88,10 @@ function EventDetailPageInner() {
   const [shareCopied, setShareCopied] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [publishError, setPublishError] = useState<string | null>(null);
-  const [selectedRegistrationId, setSelectedRegistrationId] = useState<number | null>(null);
+  // 開著哪一位的明細以網址為準：/events/19/12、/events/19/g1
+  const { entryRef, open: openEntry, close: closeEntry } = useEntryRef(eventId);
+  const selectedNumber = entryRef?.kind === "registration" ? entryRef.number : null;
+  const selectedGuestNumber = entryRef?.kind === "guest" ? entryRef.number : null;
   /** 跨頁前後筆導覽：換頁後要自動選取該頁的頭或尾 */
   const [pendingEdgeSelect, setPendingEdgeSelect] = useState<
     "first" | "last" | null
@@ -90,6 +99,10 @@ function EventDetailPageInner() {
   const [walkInOpen, setWalkInOpen] = useState(false);
   const [walkInName, setWalkInName] = useState("");
   const [editOpen, setEditOpen] = useState(false);
+  const [offlineOpen, setOfflineOpen] = useState(false);
+  /** 邀請名單的表單：新增，或編輯目前開著的這一位 */
+  const [guestForm, setGuestForm] = useState<"add" | "edit" | null>(null);
+  const [addedNotice, setAddedNotice] = useState<string | null>(null);
 
   // Filter / search state
   const [searchQuery, setSearchQuery] = useState("");
@@ -99,6 +112,7 @@ function EventDetailPageInner() {
   const [hiddenFilter, setHiddenFilter] = useState<HiddenFilter>("non_hidden");
   const [couponFilter, setCouponFilter] = useState<CouponFilter>("all");
   const [purchaseItemFilter, setPurchaseItemFilter] = useState<PurchaseItemFilter>("all");
+  const [source, setSource] = useState<SourceFilter>(selectedGuestNumber !== null ? "guest" : "all");
   const [page, setPage] = useState(1);
 
   // Debounce search query
@@ -110,7 +124,7 @@ function EventDetailPageInner() {
   // Reset page when search or filters change
   useEffect(() => {
     setPage(1);
-  }, [debouncedSearch, paymentFilter, checkInFilter, hiddenFilter, couponFilter, purchaseItemFilter]);
+  }, [debouncedSearch, paymentFilter, checkInFilter, hiddenFilter, couponFilter, purchaseItemFilter, source]);
 
   // Server state
   const eventQuery = useEvent(eventId);
@@ -119,11 +133,13 @@ function EventDetailPageInner() {
 
   // 分頁狀態同步至網址 ?tab=，可深連結、重新整理不跳走。
   // 草稿活動的發布待辦清單在「報名狀況」。
-  const [activeTab, setTab] = useTabParam(
+  const [tabParam, setTab] = useTabParam(
     allowedTabs,
     // 活動當天、以及只負責驗票的人，一進來就是驗票入場；其他時候先看報名狀況
     !isAdmin || (event && isEventDay(event.startAt, event.endAt)) ? "door" : "registrations"
   );
+  // 網址帶編號時一律顯示明細所在的「報名狀況」
+  const activeTab = entryRef ? "registrations" : tabParam;
   const readiness = useDraftReadiness(event, isAdmin);
   const publishBlocked = (readiness.missing?.length ?? 0) > 0;
   // lg 以上明細開在名單右側；以下整頁切換
@@ -138,13 +154,19 @@ function EventDetailPageInner() {
     checkInFilter,
     couponFilter,
     purchaseItemFilter,
+    source,
   };
 
   const registrationsQuery = useRegistrations(eventId, registrationsParams);
   const registrationsData = registrationsQuery.data;
 
-  const registrationDetailQuery = useRegistrationDetail(eventId, selectedRegistrationId);
+  const registrationDetailQuery = useRegistrationDetail(eventId, selectedNumber);
   const selectedRegistration = registrationDetailQuery.data ?? null;
+  const selectedRegistrationId = selectedRegistration?.id ?? null;
+
+  const guestsQuery = useGuests(eventId);
+  const allGuests = guestsQuery.data ?? [];
+  const selectedGuest = allGuests.find((g) => g.number === selectedGuestNumber) ?? null;
 
   const updateRegistration = useUpdateRegistration(eventId);
   const refundRegistration = useRefundRegistration(eventId);
@@ -162,16 +184,16 @@ function EventDetailPageInner() {
     }
     const target =
       pendingEdgeSelect === "first" ? rows[0] : rows[rows.length - 1];
-    setSelectedRegistrationId(target.id);
+    openEntry({ kind: "registration", number: target.number });
     setPendingEdgeSelect(null);
-  }, [pendingEdgeSelect, registrationsQuery.isFetching, registrationsData]);
+  }, [openEntry, pendingEdgeSelect, registrationsQuery.isFetching, registrationsData]);
 
   // Derived values
   const registrations = registrationsData?.registrations ?? [];
   const pageSizeValue = registrationsData?.pagination?.pageSize ?? 50;
   const matchedTotal = registrationsData?.pagination?.total ?? registrations.length;
   const selectedIndexInPage = registrations.findIndex(
-    (r) => r.id === selectedRegistrationId
+    (r) => r.number === selectedNumber
   );
   /**
    * 前後筆導覽是跨頁的：畫面上顯示的是「第 N / 全部符合筆數」，
@@ -185,6 +207,52 @@ function EventDetailPageInner() {
     hiddenFilter === "non_hidden"
       ? registrationsData?.pagination?.total ?? 0
       : registrationsData?.registrations?.length ?? 0;
+
+  // 邀請名單排在報名後面（最後一頁）；挑了付款、票券這類只有報名才有的條件就不列
+  const isLastPage = page * pageSizeValue >= matchedTotal;
+  const onlyRegistrationFilters =
+    paymentFilter !== "all" || couponFilter !== "all" || purchaseItemFilter !== "all" || hiddenFilter === "hidden";
+  const listedGuests =
+    source === "guest"
+      ? allGuests.filter((g) => guestMatchesSearch(g, debouncedSearch))
+      : source === "all" && isLastPage && !onlyRegistrationFilters && !registrationsQuery.isLoading
+        ? allGuests.filter(
+            (g) =>
+              guestMatchesSearch(g, debouncedSearch) &&
+              (checkInFilter === "all" ||
+                (checkInFilter === "all_entered" ? g.checkedIn : checkInFilter !== "partial" && !g.checkedIn))
+          )
+        : [];
+  const sourceCounts =
+    stats && guestsQuery.data
+      ? {
+          all: stats.bySource.online.registrations + stats.bySource.offline.registrations + allGuests.length,
+          online: stats.bySource.online.registrations,
+          offline: stats.bySource.offline.registrations,
+          guest: allGuests.length,
+        }
+      : null;
+  const sourcePayments =
+    source === "online" || source === "offline" ? stats?.bySource[source].payments : stats?.paymentCounts;
+
+  const openDetail = (ref: EntryRef) => {
+    setAddedNotice(null);
+    openEntry(ref);
+    // 手機的明細是整頁切換，要從頭看起
+    if (!isWide) window.scrollTo(0, 0);
+  };
+
+  /** 新增完把名單切到剛剛加的那一類，並清掉會擋住他的條件 */
+  const showAdded = (nextSource: SourceFilter, label: string) => {
+    setSource(nextSource);
+    setSearchQuery("");
+    setPaymentFilter("all");
+    setCheckInFilter("all");
+    setHiddenFilter("non_hidden");
+    setCouponFilter("all");
+    setPurchaseItemFilter("all");
+    setAddedNotice(label);
+  };
 
   const openWalkIn = (name = "") => {
     setWalkInName(name);
@@ -236,8 +304,8 @@ function EventDetailPageInner() {
     setPaymentFilter(payment ?? "all");
     setCheckInFilter(checkIn ?? "all");
     setPurchaseItemFilter(purchaseItemId ?? "all");
+    setSource("all");
     setPage(1);
-    setSelectedRegistrationId(null);
     setTab("registrations");
   };
 
@@ -249,6 +317,7 @@ function EventDetailPageInner() {
       hiddenFilter,
       checkInFilter,
       couponFilter,
+      source,
       ...(purchaseItemFilter !== "all" && { purchaseItemId: String(purchaseItemFilter) }),
     });
     window.location.href = `/api/events/${eventId}/registrations/export?${qs}`;
@@ -397,10 +466,7 @@ function EventDetailPageInner() {
           activeTab={activeTab}
           tabIds={allowedTabs}
           registrationCount={visibleRegistrationCount}
-          onSelect={(tab) => {
-            setTab(tab);
-            setSelectedRegistrationId(null);
-          }}
+          onSelect={setTab}
         />
       </div>
 
@@ -423,7 +489,7 @@ function EventDetailPageInner() {
         )}
         {activeTab === "registrations" && (
           <div className="space-y-4">
-            {isAdmin && event.status === "draft" && selectedRegistrationId === null && (
+            {isAdmin && event.status === "draft" && entryRef === null && (
               <DraftChecklist
                 event={event}
                 readiness={readiness}
@@ -431,9 +497,10 @@ function EventDetailPageInner() {
               />
             )}
             {/* 明細開著時手機只看明細；桌機名單與數字列一直都在 */}
-            <div className={cn(selectedRegistrationId !== null && "hidden lg:block")}>
+            <div className={cn(entryRef !== null && "hidden lg:block")}>
               <EventNumbersStrip
                 eventId={eventId}
+                guestCount={allGuests.length}
                 onShowAll={() => handleStatsDrillDown({})}
                 onShowNotEntered={() => setTab("door")}
                 onShowAwaitingConfirmation={() => handleStatsDrillDown({ payment: "reported" })}
@@ -442,21 +509,43 @@ function EventDetailPageInner() {
             <div
               className={cn(
                 "grid items-start gap-5",
-                selectedRegistrationId !== null && "lg:grid-cols-[minmax(0,1fr)_380px]"
+                entryRef !== null && "lg:grid-cols-[minmax(0,1fr)_380px]"
               )}
             >
               <div
                 className={cn(
                   "min-w-0 space-y-3",
-                  selectedRegistrationId !== null && "hidden lg:block"
+                  entryRef !== null && "hidden lg:block"
                 )}
               >
+                {addedNotice && (
+                  <p
+                    role="status"
+                    className="flex items-center gap-2 rounded-xl bg-white px-3.5 py-2.5 text-[15px] font-semibold text-brand-strong"
+                  >
+                    <Check className="size-4 shrink-0" strokeWidth={3} />
+                    <span className="min-w-0 break-words">{addedNotice}</span>
+                  </p>
+                )}
+                {source === "guest" && guestsQuery.error && !guestsQuery.data && (
+                  <p role="alert" className="text-sm text-red-600">
+                    {guestsQuery.error.message}
+                  </p>
+                )}
                 <RegistrationsList
                   eventId={eventId}
                   registrations={registrations}
                   canManage={isAdmin}
-                  selectedId={selectedRegistrationId}
-                  onSelect={(id) => setSelectedRegistrationId(id)}
+                  selectedNumber={selectedNumber}
+                  onSelect={(number) => openDetail({ kind: "registration", number })}
+                  source={source}
+                  onSourceChange={setSource}
+                  sourceCounts={sourceCounts}
+                  guests={listedGuests}
+                  selectedGuestNumber={selectedGuestNumber}
+                  onSelectGuest={(number) => openDetail({ kind: "guest", number })}
+                  onAddOffline={isAdmin ? () => setOfflineOpen(true) : undefined}
+                  onAddGuest={isAdmin ? () => setGuestForm("add") : undefined}
                   searchQuery={searchQuery}
                   onSearchChange={setSearchQuery}
                   paymentFilter={paymentFilter}
@@ -471,12 +560,13 @@ function EventDetailPageInner() {
                   onPurchaseItemFilterChange={setPurchaseItemFilter}
                   purchaseItemOptions={registrationsData?.purchaseItemOptions ?? []}
                   matchedTotal={matchedTotal}
-                  paymentCounts={stats?.paymentCounts}
-                  isLoading={registrationsQuery.isLoading}
+                  paymentCounts={sourcePayments}
+                  isLoading={source === "guest" ? guestsQuery.isLoading : registrationsQuery.isLoading}
                   onWalkIn={() => openWalkIn()}
                   onExportCsv={isAdmin ? handleExportCsv : undefined}
                 />
-                {registrationsData?.pagination &&
+                {source !== "guest" &&
+                  registrationsData?.pagination &&
                   registrationsData.pagination.total > registrationsData.pagination.pageSize && (
                     <div className="flex items-center justify-between px-1 py-2 text-sm text-gray-600">
                       <Button
@@ -514,23 +604,45 @@ function EventDetailPageInner() {
                   )}
               </div>
 
-              {selectedRegistrationId !== null && (
+              {entryRef !== null && (
                 <div className="min-w-0 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto surface-card p-4 lg:p-5">
-                  {registrationDetailQuery.isLoading || !selectedRegistration ? (
-                    <RegistrationDetailSkeleton onBack={() => setSelectedRegistrationId(null)} />
+                  {(selectedNumber !== null ? registrationDetailQuery : guestsQuery).isLoading ? (
+                    <RegistrationDetailSkeleton onBack={closeEntry} />
+                  ) : selectedGuest ? (
+                    <GuestDetail
+                      key={selectedGuest.id}
+                      eventId={eventId}
+                      guest={selectedGuest}
+                      canManage={isAdmin}
+                      layout={isWide ? "panel" : "page"}
+                      onBack={closeEntry}
+                      onEdit={() => setGuestForm("edit")}
+                      onRemoved={closeEntry}
+                    />
+                  ) : !selectedRegistration ? (
+                    <div className="flex flex-col items-center gap-4 py-10 text-center">
+                      <p className="text-base font-bold text-ink">
+                        {registrationDetailQuery.error
+                          ? registrationDetailQuery.error.message
+                          : t("entryNotFound", { number: entryLabel(entryRef) })}
+                      </p>
+                      <Button type="button" variant="outline" className="h-11" onClick={closeEntry}>
+                        {t("backToEntries")}
+                      </Button>
+                    </div>
                   ) : (
                     <RegistrationDetail
+                      key={selectedRegistration.id}
+                      path={entryPath(eventId, entryRef)}
                       layout={isWide ? "panel" : "page"}
                       registration={selectedRegistration}
                       canManage={isAdmin}
                       currentIndex={selectedGlobalIndex}
                       totalCount={matchedTotal}
-                      onBack={() => {
-                        setSelectedRegistrationId(null);
-                      }}
+                      onBack={closeEntry}
                       onPrevious={() => {
                         if (selectedIndexInPage > 0) {
-                          setSelectedRegistrationId(registrations[selectedIndexInPage - 1].id);
+                          openEntry({ kind: "registration", number: registrations[selectedIndexInPage - 1].number });
                         } else if (page > 1) {
                           // 走到本頁第一筆：往前翻一頁並選該頁最後一筆
                           setPendingEdgeSelect("last");
@@ -542,7 +654,7 @@ function EventDetailPageInner() {
                           selectedIndexInPage >= 0 &&
                           selectedIndexInPage < registrations.length - 1
                         ) {
-                          setSelectedRegistrationId(registrations[selectedIndexInPage + 1].id);
+                          openEntry({ kind: "registration", number: registrations[selectedIndexInPage + 1].number });
                         } else if (selectedGlobalIndex < matchedTotal - 1) {
                           // 走到本頁最後一筆：往後翻一頁並選該頁第一筆
                           setPendingEdgeSelect("first");
@@ -605,10 +717,7 @@ function EventDetailPageInner() {
             eventId={eventId}
             canManage={isAdmin}
             onWalkIn={openWalkIn}
-            onViewDetail={(id) => {
-              setSelectedRegistrationId(id);
-              setTab("registrations");
-            }}
+            onViewDetail={openDetail}
           />
         )}
         {activeTab === "stats" && eventId && isAdmin && (
@@ -627,8 +736,27 @@ function EventDetailPageInner() {
         onClose={() => setWalkInOpen(false)}
       />
 
+      {offlineOpen && (
+        <OfflineDrawer
+          eventId={eventId}
+          onClose={() => setOfflineOpen(false)}
+          onSaved={(label) => showAdded("offline", label)}
+        />
+      )}
+      {guestForm && (guestForm === "add" || selectedGuest) && (
+        <GuestDrawer
+          eventId={eventId}
+          guest={guestForm === "edit" ? (selectedGuest ?? undefined) : undefined}
+          onClose={() => setGuestForm(null)}
+          onSaved={(label) => {
+            if (guestForm === "add") showAdded("guest", label);
+          }}
+        />
+      )}
+
       {selectedRegistration && isAdmin && (
         <RegistrationEditDrawer
+          eventId={eventId}
           open={editOpen}
           registration={selectedRegistration}
           onClose={() => setEditOpen(false)}

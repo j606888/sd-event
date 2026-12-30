@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { PaymentStatusBadge } from "./PaymentStatusBadge";
 import { RoleBadge } from "./RoleBadge";
+import { SourceTag } from "./SourceTag";
 import type { Registration } from "@/types/registration";
 
 type RegistrationRowProps = {
@@ -57,17 +58,17 @@ export function RegistrationRow({
         type="button"
         onClick={onSelect}
         aria-label={t("viewDetailAria", { name: reg.contactName })}
-        className="flex min-h-[52px] min-w-0 flex-1 cursor-pointer flex-col items-start justify-center gap-1 py-1 text-left @2xl:flex-row @2xl:items-center @2xl:gap-4"
+        className="flex min-h-[52px] min-w-0 flex-1 cursor-pointer items-start gap-3 py-1 text-left @2xl:items-center"
       >
+        <span className="w-9 shrink-0 font-display text-[15px] leading-6 font-bold text-muted-ink tabular-nums">
+          {`#${reg.number}`}
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col items-start justify-center gap-1 @2xl:flex-row @2xl:items-center @2xl:gap-4">
         <span className="flex min-w-0 flex-col gap-1 @2xl:flex-1">
           <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             <span className="truncate text-base font-bold text-ink">{reg.contactName}</span>
             {sameAsContact && <RoleBadge role={reg.attendees[0].role} compact />}
-            {reg.source === "walk_in" && (
-              <span className="rounded-md bg-brand-soft px-1.5 py-px text-[11px] font-bold text-brand-strong">
-                {t("walkIn")}
-              </span>
-            )}
+            <SourceTag source={reg.source} />
             {reg.hidden && (
               <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-1.5 py-px text-[11px] font-bold text-amber-800">
                 <EyeOff className="size-3" />
@@ -95,6 +96,7 @@ export function RegistrationRow({
           )}
           <span className={cn("truncate", reg.paymentStatus === "refunded" && "line-through")}>
             {[
+              reg.receivedBy ? t("receivedBy", { name: reg.receivedBy }) : null,
               reg.itemSummary,
               canManage && reg.totalAmount != null ? `NT$ ${reg.totalAmount.toLocaleString()}` : null,
               canManage && reg.couponCode ? reg.couponCode : null,
@@ -107,6 +109,7 @@ export function RegistrationRow({
         <span className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 @2xl:w-[104px] @2xl:flex-col @2xl:items-start @2xl:shrink-0">
           <PaymentStatusBadge status={reg.paymentStatus} />
           {entered && <span className="text-xs text-muted-ink">{entered}</span>}
+        </span>
         </span>
       </button>
 

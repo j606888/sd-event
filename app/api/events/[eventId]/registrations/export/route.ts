@@ -16,6 +16,7 @@ import { normalizeFlagLabel } from "@/lib/attendee-flag";
 import { eq, asc, desc, and, inArray, isNull, isNotNull } from "drizzle-orm";
 import { matchesCheckInFilter, type CheckInFilter } from "@/lib/registration-list-filters";
 import { parsePurchaseItemIdParam, registrationHasPurchaseItem } from "@/lib/registration-item-filter";
+import { registrationMatchesSource } from "@/lib/registration-source-filter";
 import { registrationMatchesSearch } from "@/lib/registration-search";
 
 type Params = { params: Promise<{ eventId: string }> };
@@ -90,6 +91,9 @@ export async function GET(request: Request, { params }: Params) {
   } else if (hiddenFilter === "hidden") {
     whereConditions.push(eq(eventRegistrations.hidden, true));
   }
+
+  const sourceCondition = registrationMatchesSource(searchParams.get("source"));
+  if (sourceCondition) whereConditions.push(sourceCondition);
 
   if (couponFilter === "used") {
     whereConditions.push(isNotNull(eventRegistrations.couponCode));
@@ -194,12 +198,14 @@ export async function GET(request: Request, { params }: Params) {
   const sourceLabels: Record<string, string> = {
     online: t("source.online"),
     walk_in: t("source.walkIn"),
+    offline: t("source.offline"),
   };
 
   // 活動有設參加者勾選項目時，於「角色」後多一欄（如「參加伸展台比賽」）
   const flagLabel = normalizeFlagLabel(event.attendeeFlagLabel);
 
   const header = [
+    t("header.number"),
     t("header.registrationKey"),
     t("header.contact"),
     t("header.phone"),
@@ -215,6 +221,7 @@ export async function GET(request: Request, { params }: Params) {
     t("header.paymentStatus"),
     t("header.checkIn"),
     t("header.source"),
+    t("header.receivedBy"),
     t("header.createdAt"),
   ];
 
@@ -255,6 +262,7 @@ export async function GET(request: Request, { params }: Params) {
       const checkInLabel = a ? (a.checkedIn ? t("checkedIn") : t("notCheckedIn")) : "";
       lines.push(
         [
+          reg.number,
           reg.registrationKey,
           reg.contactName,
           reg.contactPhone ?? "",
@@ -270,6 +278,7 @@ export async function GET(request: Request, { params }: Params) {
           paymentStatusLabel,
           checkInLabel,
           sourceLabel,
+          reg.receivedBy ?? "",
           createdLabel,
         ]
           .map(csvCell)

@@ -29,9 +29,10 @@ type Params = {
 };
 
 /**
- * 取得單一報名記錄詳情（需為該團隊成員）
+ * 取得單一報名記錄詳情（需為該團隊成員）。
+ * `?by=number` 時路徑上的值是這場活動的報名編號（#12），不是資料庫 id。
  */
-export async function GET(_request: Request, { params }: Params) {
+export async function GET(request: Request, { params }: Params) {
   const authError = await requireAuth();
   if (authError) return authError;
 
@@ -39,9 +40,10 @@ export async function GET(_request: Request, { params }: Params) {
   if (!session) return apiError("apiErrors.common.notLoggedIn", 401);
 
   const eventId = Number((await params).eventId);
-  const registrationId = Number((await params).registrationId);
+  const idParam = Number((await params).registrationId);
+  const byNumber = new URL(request.url).searchParams.get("by") === "number";
 
-  if (!Number.isInteger(eventId) || !Number.isInteger(registrationId)) {
+  if (!Number.isInteger(eventId) || !Number.isInteger(idParam)) {
     return apiError("eventApiErrors.invalidRegistrationParams", 400);
   }
 
@@ -65,7 +67,7 @@ export async function GET(_request: Request, { params }: Params) {
     .from(eventRegistrations)
     .where(
       and(
-        eq(eventRegistrations.id, registrationId),
+        eq(byNumber ? eventRegistrations.number : eventRegistrations.id, idParam),
         eq(eventRegistrations.eventId, eventId)
       )
     )
@@ -74,6 +76,8 @@ export async function GET(_request: Request, { params }: Params) {
   if (!registration) {
     return apiError("eventApiErrors.registrationNotFound", 404);
   }
+
+  const registrationId = registration.id;
 
   // 取得參加者
   const attendees = await db
@@ -243,6 +247,7 @@ export async function PATCH(request: Request, { params }: Params) {
     contactPhone: string | null;
     contactEmail: string | null;
     totalAmount: number;
+    receivedBy: string | null;
     updatedAt: Date;
   }> = {
     updatedAt: new Date(),
@@ -283,10 +288,16 @@ export async function PATCH(request: Request, { params }: Params) {
 
   if (body.totalAmount !== undefined) {
     const amount = Number(body.totalAmount);
-    if (!Number.isInteger(amount) || amount <= 0) {
+    // 線下報名可以不收錢（主辦自己決定），其他來源維持必須為正
+    const minAmount = registration.source === "offline" ? 0 : 1;
+    if (!Number.isInteger(amount) || amount < minAmount) {
       return apiError("eventApiErrors.registrationEdit.invalidTotalAmount", 400);
     }
     updates.totalAmount = amount;
+  }
+
+  if (typeof body.receivedBy === "string" && registration.source === "offline") {
+    updates.receivedBy = body.receivedBy.trim() || null;
   }
 
   // ----- 參加者編輯（新增 / 修改 / 刪除，保留既有入場狀態） -----
@@ -318,7 +329,8 @@ export async function PATCH(request: Request, { params }: Params) {
     updates.contactName !== undefined ||
     updates.contactPhone !== undefined ||
     updates.contactEmail !== undefined ||
-    updates.totalAmount !== undefined;
+    updates.totalAmount !== undefined ||
+    updates.receivedBy !== undefined;
 
   if (hasRegUpdates || attendeeEdits) {
     const updated = await db.transaction(async (tx) => {

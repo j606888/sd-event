@@ -99,12 +99,14 @@ export type PurchaseItem = {
   tierName?: string | null;
 };
 
-/** 報名來源："online"（公開表單）| "walk_in"（現場由主辦建立） */
-export type RegistrationSource = "online" | "walk_in";
+/** 報名來源："online"（公開表單）| "walk_in"（現場由主辦建立）| "offline"（事先跟主辦報名） */
+export type RegistrationSource = "online" | "walk_in" | "offline";
 
 /** Registration row in list view */
 export type Registration = {
   id: number;
+  /** 這場活動的報名編號（#12），不會重編 */
+  number: number;
   registrationKey: string;
   contactName: string;
   contactPhone: string | null;
@@ -114,6 +116,8 @@ export type Registration = {
   couponCode?: string | null;
   paymentStatus: PaymentStatus;
   source?: RegistrationSource | string;
+  /** 線下報名：報給誰 */
+  receivedBy?: string | null;
   attendeeCount: number;
   checkedInCount?: number;
   /** 名單列直接顯示姓名／角色，並用來不進明細就入場 */
@@ -135,6 +139,8 @@ export type RegistrationListAttendee = {
 /** Full registration data in detail view */
 export type RegistrationDetailData = {
   id: number;
+  /** 這場活動的報名編號（#12），不會重編 */
+  number: number;
   registrationKey: string;
   contactName: string;
   contactPhone: string | null;
@@ -149,6 +155,8 @@ export type RegistrationDetailData = {
   discountAmount?: number;
   paymentStatus: PaymentStatus;
   source?: RegistrationSource | string;
+  /** 線下報名：報給誰 */
+  receivedBy?: string | null;
   paymentScreenshotUrl?: string | null;
   paymentNote: string | null;
   /** 退款紀錄（paymentStatus = "refunded" 時才有值）；方式、備註、處理人驗票人員看不到 */

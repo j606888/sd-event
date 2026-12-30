@@ -21,6 +21,10 @@
     "summaryWithAmount": "{count, plural, one {# person} other {# people}} · NT${amount} · {source} · {time}",
     "sourceWalkIn": "Walk-in",
     "sourceOnline": "Online",
+    "sourceOffline": "Offline sign-up",
+    "receivedBy": "Registered with {name}",
+    "copyLink": "Copy link",
+    "linkCopied": "Copied",
     "confirmPayment": "Confirm payment",
     "moreActions": "More actions",
     "editRegistration": "Edit registration",
@@ -76,6 +80,7 @@
     "confirmPaymentDrawer": {
       "title": "Confirm payment?",
       "description": "No payment has been reported for this registration. Confirming sends a payment confirmation email and sets the status to “Paid”.",
+      "descriptionNoEmail": "Confirming marks this as paid. There is no email on this registration, so nothing is sent.",
       "summary": "{name} · {count, plural, one {# person} other {# people}}",
       "confirm": "Confirm anyway"
     },
@@ -178,6 +183,27 @@
     "required": "Required",
     "optional": "Optional add-on",
     "more": "More options"
+  },
+  "offline": {
+    "title": "Offline sign-up",
+    "optional": "(optional)",
+    "name": "Name",
+    "namePlaceholder": "Who's coming",
+    "receivedBy": "Registered with",
+    "receivedByPlaceholder": "Choose a person",
+    "newReceiver": "Add someone else",
+    "addReceiver": "Add",
+    "noReceiver": "No one",
+    "ticket": "Ticket",
+    "amount": "Amount (NT$)",
+    "paidQuestion": "Have they paid?",
+    "paidYes": "Paid",
+    "paidNo": "Not yet",
+    "role": "Dance role",
+    "saveAndNext": "Save and add another",
+    "added": "{number} {name} added",
+    "nameRequired": "Please enter a name",
+    "failed": "Couldn't save the sign-up. Please try again."
   },
   "edit": {
     "title": "Edit registration",

@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { RegistrationDetailData } from "@/types/registration";
+import { FormField } from "./FormField";
+import { ReceiverSelect } from "./ReceiverSelect";
 
 const ROLES = ["Leader", "Follower", "Not sure"] as const;
 
@@ -18,10 +20,13 @@ export type RegistrationEditPatch = {
   contactPhone: string;
   contactEmail: string;
   totalAmount: number;
+  /** 只有線下報名會帶 */
+  receivedBy?: string;
   attendees: { id?: number; name: string; role: string; flagged: boolean }[];
 };
 
 type RegistrationEditDrawerProps = {
+  eventId: string;
   open: boolean;
   registration: RegistrationDetailData;
   onClose: () => void;
@@ -29,6 +34,7 @@ type RegistrationEditDrawerProps = {
 };
 
 export function RegistrationEditDrawer({
+  eventId,
   open,
   registration,
   onClose,
@@ -41,6 +47,7 @@ export function RegistrationEditDrawer({
   const [contactPhone, setContactPhone] = useState("");
   const [contactEmail, setContactEmail] = useState("");
   const [amountInput, setAmountInput] = useState("");
+  const [receivedBy, setReceivedBy] = useState("");
   const [attendees, setAttendees] = useState<AttendeeRow[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -53,6 +60,7 @@ export function RegistrationEditDrawer({
       setContactPhone(registration.contactPhone ?? "");
       setContactEmail(registration.contactEmail ?? "");
       setAmountInput(String(registration.totalAmount ?? ""));
+      setReceivedBy(registration.receivedBy ?? "");
       setAttendees(
         registration.attendees.map((a) => ({
           key: `a-${seqRef.current++}`,
@@ -70,6 +78,7 @@ export function RegistrationEditDrawer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, registration.id]);
 
+  const isOffline = registration.source === "offline";
   const flagLabel = registration.attendeeFlagLabel?.trim() || null;
 
   const updateAttendee = (key: string, field: "name" | "role", value: string) =>
@@ -107,7 +116,8 @@ export function RegistrationEditDrawer({
     }
 
     const amountNum = Math.floor(Number(amountInput));
-    if (!Number.isInteger(amountNum) || amountNum <= 0) {
+    // 線下報名可以是 0 元
+    if (!amountInput.trim() || !Number.isInteger(amountNum) || amountNum < (isOffline ? 0 : 1)) {
       setError(t("edit.invalidAmount"));
       return;
     }
@@ -119,6 +129,7 @@ export function RegistrationEditDrawer({
         contactPhone: contactPhone.trim(),
         contactEmail: email,
         totalAmount: amountNum,
+        ...(isOffline && { receivedBy }),
         attendees: validAttendees,
       });
       onClose();
@@ -236,6 +247,12 @@ export function RegistrationEditDrawer({
             <span>{t("form.addAttendee")}</span>
           </Button>
         </div>
+
+        {isOffline && (
+          <FormField as="div" label={t("offline.receivedBy")} optional>
+            <ReceiverSelect eventId={eventId} enabled={open} value={receivedBy} onChange={setReceivedBy} />
+          </FormField>
+        )}
 
         {/* 金額 */}
         <div className="space-y-2">

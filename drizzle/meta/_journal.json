@@ -162,6 +162,13 @@
       "when": 1798010271420,
       "tag": "0022_free_alex_power",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798612601837,
+      "tag": "0023_registration_number_and_guests",
+      "breakpoints": true
     }
   ]
 }

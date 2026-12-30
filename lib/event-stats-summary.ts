@@ -20,6 +20,14 @@ export type PaymentAmountTotals = {
 /** 各付款狀態的「報名筆數」（付款掛在 registration 上，所以是筆不是人）。 */
 export type PaymentCounts = PaymentAmountTotals;
 
+/** 單一來源（線上或線下）的筆數、人數與入場；payments 只有管理員拿得到 */
+export type SourceStats = {
+  registrations: number;
+  attendees: number;
+  checkedIn: number;
+  payments?: PaymentCounts;
+};
+
 // 角色配色沿用品牌 token：Leader 石板藍／Follower 灰玫瑰／尚未確定中性灰
 const ROLE_COLORS: Record<keyof RoleCounts, string> = {
   Leader: "var(--leader)",

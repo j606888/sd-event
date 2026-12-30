@@ -13,11 +13,17 @@ import {
   useUndoCheckIn,
   useUpdateRegistration,
 } from "@/hooks/use-registrations";
+import { useGuestCheckIn, useGuests } from "@/hooks/use-guests";
 import { useReadOnly } from "@/hooks/use-session";
 import { checkInSummary } from "@/lib/event-stats-summary";
+import { guestMatchesSearch, type EntryRef } from "@/lib/registration-number";
+import type { SourceFilter } from "@/lib/registration-list-filters";
 import { cn } from "@/lib/utils";
+import { SourceFilterBar } from "@/components/events/registration/SourceFilterBar";
+import type { EventGuest } from "@/types/guest";
 import type { Registration } from "@/types/registration";
 import { CheckInSheet } from "./CheckInSheet";
+import { DoorGuestRow } from "./DoorGuestRow";
 import { DoorRow } from "./DoorRow";
 
 const PAGE_STEP = 50;
@@ -30,13 +36,15 @@ type DoorCheckInProps = {
   canManage: boolean;
   /** 帶入搜尋框裡的名字，找不到人時不用重打 */
   onWalkIn: (name?: string) => void;
-  onViewDetail: (registrationId: number) => void;
+  onViewDetail: (ref: EntryRef) => void;
 };
 
 type UndoState = {
   key: number;
   name: string;
   attendeeIds: number[];
+  /** 邀請名單的人：沒有 attendee，復原走另一支 API */
+  guestId?: number;
   /** 入場時順手確認了收款：復原要一起改回原本的狀態 */
   payment: { registrationId: number; status: string } | null;
 };
@@ -54,6 +62,7 @@ export function DoorCheckIn({ eventId, canManage, onWalkIn, onViewDetail }: Door
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
   const [showEntered, setShowEntered] = useState(false);
+  const [source, setSource] = useState<SourceFilter>("all");
   const [pageSize, setPageSize] = useState(PAGE_STEP);
   const [target, setTarget] = useState<Registration | null>(null);
   const [undo, setUndo] = useState<UndoState | null>(null);
@@ -72,6 +81,9 @@ export function DoorCheckIn({ eventId, canManage, onWalkIn, onViewDetail }: Door
 
   const searching = query.trim().length > 0;
   const { data: stats } = useEventStats(eventId);
+  const guestsQuery = useGuests(eventId);
+  const allGuests = guestsQuery.data ?? [];
+  const guestCheckIn = useGuestCheckIn(eventId);
   const list = useRegistrations(eventId, {
     search,
     page: 1,
@@ -82,21 +94,62 @@ export function DoorCheckIn({ eventId, canManage, onWalkIn, onViewDetail }: Door
     checkInFilter: search ? "all" : showEntered ? "all_entered" : "not_all",
     couponFilter: "all",
     purchaseItemFilter: "all",
+    source,
   });
   // 打字後新結果還沒回來前，畫面上是上一批人，先不讓人按
   const stale = list.isPlaceholderData || search !== query.trim();
   // 已退款的不用入場，平常不佔名單；用名字找得到，門口才知道為什麼不能進
-  const rows = (list.data?.registrations ?? []).filter(
-    (reg) => search || reg.paymentStatus !== "refunded"
-  );
-  const total = list.data?.pagination.total ?? 0;
-  const loaded = list.data?.registrations.length ?? 0;
+  const onlyGuests = source === "guest";
+  const rows = onlyGuests
+    ? []
+    : (list.data?.registrations ?? []).filter((reg) => search || reg.paymentStatus !== "refunded");
+  const total = onlyGuests ? 0 : (list.data?.pagination.total ?? 0);
+  const loaded = onlyGuests ? 0 : (list.data?.registrations.length ?? 0);
+  const guests =
+    source === "all" || onlyGuests
+      ? allGuests.filter((g) => (search ? guestMatchesSearch(g, search) : g.checkedIn === showEntered))
+      : [];
 
   const checkIn = useCheckIn(eventId);
   const undoCheckIn = useUndoCheckIn(eventId);
   const updateRegistration = useUpdateRegistration(eventId);
 
-  const summary = stats ? checkInSummary(stats.totalAttendees, stats.checkedInCount) : null;
+  // 進度與切換鈕上的數字都是「人」，邀請名單也算
+  const people = (() => {
+    if (!stats || !guestsQuery.data) return null;
+    const { online, offline } = stats.bySource;
+    const guest = { attendees: allGuests.length, checkedIn: allGuests.filter((g) => g.checkedIn).length };
+    return {
+      online,
+      offline,
+      guest,
+      all: {
+        attendees: online.attendees + offline.attendees + guest.attendees,
+        checkedIn: online.checkedIn + offline.checkedIn + guest.checkedIn,
+      },
+    };
+  })();
+  const summary = people ? checkInSummary(people.all.attendees, people.all.checkedIn) : null;
+  const scoped = people ? checkInSummary(people[source].attendees, people[source].checkedIn) : null;
+
+  /** 受邀的人不用付款，按一下就入場，按錯用底部的「復原」 */
+  const enterGuest = async (guest: EventGuest) => {
+    setUndo(null);
+    setUndoError(null);
+    try {
+      await guestCheckIn.mutateAsync({ guestId: guest.id, checkedIn: true });
+      setUndo((prev) => ({
+        key: (prev?.key ?? 0) + 1,
+        name: guest.name,
+        attendeeIds: [],
+        guestId: guest.id,
+        payment: null,
+      }));
+      setQuery("");
+    } catch (e) {
+      setUndoError(e instanceof Error && e.message ? e.message : t("checkInFailed"));
+    }
+  };
 
   const confirmEntry = async (attendeeIds: number[], markPaid: boolean) => {
     if (!target) return;
@@ -140,10 +193,11 @@ export function DoorCheckIn({ eventId, canManage, onWalkIn, onViewDetail }: Door
 
   const handleUndo = async () => {
     if (!undo) return;
-    const { attendeeIds, payment } = undo;
+    const { attendeeIds, guestId, payment } = undo;
     setUndo(null);
     setUndoError(null);
     try {
+      if (guestId) await guestCheckIn.mutateAsync({ guestId, checkedIn: false });
       for (const id of attendeeIds) await undoCheckIn.mutateAsync(id);
       if (payment) {
         await updateRegistration.mutateAsync({
@@ -181,7 +235,7 @@ export function DoorCheckIn({ eventId, canManage, onWalkIn, onViewDetail }: Door
             <span>
               <span>{t("entered")}</span>{" "}
               <span className="font-display text-lg font-bold text-ink tabular-nums">{summary.entered}</span>{" "}
-              <span className="tabular-nums">{t("ofTotal", { total: stats?.totalAttendees ?? 0 })}</span>
+              <span className="tabular-nums">{t("ofTotal", { total: people?.all.attendees ?? 0 })}</span>
             </span>
             <span className="tabular-nums">{t("notArrived", { count: summary.notEntered })}</span>
           </div>
@@ -240,11 +294,28 @@ export function DoorCheckIn({ eventId, canManage, onWalkIn, onViewDetail }: Door
               className="min-h-14 rounded-2xl px-2 text-base"
             />
           </div>
-          <div className="flex gap-0.5 rounded-xl bg-hairline p-0.5">
-            {segment(false, t("segmentWaiting", { count: summary?.notEntered ?? 0 }))}
-            {segment(true, t("segmentEntered", { count: summary?.entered ?? 0 }))}
-          </div>
         </>
+      )}
+      <SourceFilterBar
+        value={source}
+        onChange={(next) => {
+          setSource(next);
+          setPageSize(PAGE_STEP);
+        }}
+        counts={
+          people && {
+            all: people.all.attendees,
+            online: people.online.attendees,
+            offline: people.offline.attendees,
+            guest: people.guest.attendees,
+          }
+        }
+      />
+      {!searching && (
+        <div className="flex gap-0.5 rounded-xl bg-hairline p-0.5">
+          {segment(false, t("segmentWaiting", { count: scoped?.notEntered ?? 0 }))}
+          {segment(true, t("segmentEntered", { count: scoped?.entered ?? 0 }))}
+        </div>
       )}
 
       {undoError && (
@@ -253,7 +324,13 @@ export function DoorCheckIn({ eventId, canManage, onWalkIn, onViewDetail }: Door
         </p>
       )}
 
-      {list.isLoading ? (
+      {guestsQuery.error && !guestsQuery.data && (
+        <p role="alert" className="text-sm text-red-600">
+          {guestsQuery.error.message}
+        </p>
+      )}
+
+      {list.isLoading || (onlyGuests && guestsQuery.isLoading) ? (
         <div className="space-y-2">
           {Array.from({ length: 4 }).map((_, i) => (
             <Skeleton key={i} className="h-[88px] rounded-2xl" />
@@ -268,10 +345,10 @@ export function DoorCheckIn({ eventId, canManage, onWalkIn, onViewDetail }: Door
           className={cn("flex flex-col gap-3 transition-opacity", stale && "pointer-events-none opacity-50")}
           aria-busy={stale}
         >
-          {searching && !stale && rows.length > 0 && (
-            <p className="text-sm text-muted-ink tabular-nums">{t("found", { count: total })}</p>
+          {searching && !stale && rows.length + guests.length > 0 && (
+            <p className="text-sm text-muted-ink tabular-nums">{t("found", { count: total + guests.length })}</p>
           )}
-          {rows.length > 0 ? (
+          {rows.length + guests.length > 0 ? (
             <ul className="flex flex-col gap-2">
               {rows.map((reg) => (
                 <DoorRow
@@ -283,13 +360,27 @@ export function DoorCheckIn({ eventId, canManage, onWalkIn, onViewDetail }: Door
                     setUndo(null);
                     setTarget(reg);
                   }}
+                  onViewDetail={() => onViewDetail({ kind: "registration", number: reg.number })}
+                />
+              ))}
+              {guests.map((guest) => (
+                <DoorGuestRow
+                  key={`g${guest.id}`}
+                  guest={guest}
+                  disabled={readOnly || stale || guestCheckIn.isPending}
+                  onCheckIn={() => void enterGuest(guest)}
+                  onViewDetail={() => onViewDetail({ kind: "guest", number: guest.number })}
                 />
               ))}
             </ul>
           ) : (
             !stale && (
               <p className="py-6 text-center text-[15px] text-muted-ink">
-                {searching ? t("noMatch") : showEntered ? t("nobodyEntered") : t("nobodyWaiting")}
+                {searching
+                  ? t("noMatch")
+                  : scoped && people && people[source].attendees === 0
+                  ? t("nobodyHere")
+                  : showEntered ? t("nobodyEntered") : t("nobodyWaiting")}
               </p>
             )
           )}
@@ -310,7 +401,7 @@ export function DoorCheckIn({ eventId, canManage, onWalkIn, onViewDetail }: Door
               <span className="text-sm text-muted-ink">{t("notFoundHint")}</span>
               <WalkInButton
                 // 用電話或 Email 找的就不要帶進姓名欄
-                onClick={() => onWalkIn(/[\d@]/.test(query) ? undefined : query.trim())}
+                onClick={() => onWalkIn(/[\d@#]/.test(query) ? undefined : query.trim())}
                 disabled={readOnly}
                 title={readOnly ? tEvents("readOnly") : undefined}
                 label={t("walkIn")}
@@ -328,7 +419,7 @@ export function DoorCheckIn({ eventId, canManage, onWalkIn, onViewDetail }: Door
           canManage={canManage}
           onClose={() => setTarget(null)}
           onConfirm={confirmEntry}
-          onViewDetail={canManage ? () => onViewDetail(target.id) : undefined}
+          onViewDetail={canManage ? () => onViewDetail({ kind: "registration", number: target.number }) : undefined}
         />
       )}
 

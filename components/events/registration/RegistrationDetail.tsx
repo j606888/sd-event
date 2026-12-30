@@ -35,12 +35,16 @@ import { RefundDrawer, type RefundInput } from "./RefundDrawer";
 import { PaymentStatusBadge } from "./PaymentStatusBadge";
 import { RoleBadge } from "./RoleBadge";
 import { FlagBadge } from "./FlagBadge";
+import { CopyLinkButton } from "./CopyLinkButton";
+import { SourceTag } from "./SourceTag";
 import { formatClockTime, formatTimestamp } from "@/lib/format-event-date";
 import { useReadOnly } from "@/hooks/use-session";
 import { cn } from "@/lib/utils";
 import type { RegistrationDetailData } from "@/types/registration";
 
 type RegistrationDetailProps = {
+  /** 活動頁的網址 /events/19/12，給「複製連結」用 */
+  path: string;
   registration: RegistrationDetailData;
   /**
    * 管理員為 true。驗票人員為 false：隱藏所有金額與付款操作，
@@ -169,6 +173,7 @@ function ContactRow({
 }
 
 export function RegistrationDetail({
+  path,
   registration,
   canManage = true,
   currentIndex,
@@ -288,12 +293,15 @@ export function RegistrationDetail({
   const sourceLabel =
     registration.source === "walk_in"
       ? t("detail.sourceWalkIn")
+      : registration.source === "offline"
+      ? t("detail.sourceOffline")
       : t("detail.sourceOnline");
 
   return (
     <div className="w-full space-y-6">
       {isPanel ? (
-        <div className="-mb-3 flex justify-end">
+        <div className="-mb-2 flex items-center justify-between">
+          <CopyLinkButton path={path} />
           <button
             type="button"
             onClick={onBack}
@@ -313,6 +321,8 @@ export function RegistrationDetail({
           <ChevronLeft className="size-4" />
           <span>{t("detail.backToList")}</span>
         </button>
+        {/* 從網址直接打開、不在目前名單這一頁時，沒有前後筆可以切 */}
+        {currentIndex >= 0 && (
         <div className="flex items-center gap-2">
           <button
             onClick={onPrevious}
@@ -334,6 +344,7 @@ export function RegistrationDetail({
             <ChevronRight className="size-4" />
           </button>
         </div>
+        )}
       </div>
       )}
 
@@ -346,9 +357,13 @@ export function RegistrationDetail({
       >
         <div className="min-w-0">
           <div className="mb-1.5 flex flex-wrap items-center gap-2.5">
+            <span className="font-display text-xl font-bold text-muted-ink tabular-nums">
+              {`#${registration.number}`}
+            </span>
             <h2 className="font-display text-xl font-bold text-ink">
               {registration.contactName}
             </h2>
+            <SourceTag source={registration.source} />
             <PaymentStatusBadge status={registration.paymentStatus} />
             {registration.hidden && (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-medium text-amber-800">
@@ -371,6 +386,12 @@ export function RegistrationDetail({
                   time: formatTimestamp(registration.createdAt, locale),
                 })}
           </div>
+          {registration.receivedBy && (
+            <p className="mt-1 text-[15px] font-semibold text-ink">
+              {t("detail.receivedBy", { name: registration.receivedBy })}
+            </p>
+          )}
+          {!isPanel && <CopyLinkButton path={path} className="-mb-2" />}
         </div>
 
         {!readOnly && canManage && (
@@ -440,6 +461,8 @@ export function RegistrationDetail({
                       : t("detail.resendConfirmation")}
                   </span>
                 </DropdownMenuItem>
+                {/* 線下報名沒有 QR Code */}
+                {registration.source !== "offline" && (
                 <DropdownMenuItem
                   onSelect={() =>
                     window.open(
@@ -452,6 +475,7 @@ export function RegistrationDetail({
                   <QrCode />
                   <span>{t("detail.viewEntryPass")}</span>
                 </DropdownMenuItem>
+                )}
                 {onHiddenToggle && (
                   <DropdownMenuItem onSelect={() => setHiddenConfirmOpen(true)}>
                     {registration.hidden ? <Eye /> : <EyeOff />}
@@ -816,7 +840,11 @@ export function RegistrationDetail({
         open={confirmPaymentOpen}
         onClose={() => setConfirmPaymentOpen(false)}
         title={t("detail.confirmPaymentDrawer.title")}
-        description={t("detail.confirmPaymentDrawer.description")}
+        description={t(
+          registration.contactEmail
+            ? "detail.confirmPaymentDrawer.description"
+            : "detail.confirmPaymentDrawer.descriptionNoEmail"
+        )}
         summary={
           <div className="flex items-center justify-between gap-3">
             <span className="text-gray-600">

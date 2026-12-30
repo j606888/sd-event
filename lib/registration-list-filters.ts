@@ -11,6 +11,13 @@ export type CouponFilter = "all" | "used" | "not_used";
 /** 報名項目篩選："all" 或 purchaseItem id */
 export type PurchaseItemFilter = "all" | number;
 
+/** 報名來源篩選。「線下」包含當天的現場報名；「邀請」是另一份名單，不在報名 API 裡 */
+export type SourceFilter = "all" | "online" | "offline" | "guest";
+export const SOURCE_FILTERS = ["all", "online", "offline", "guest"] as const satisfies readonly SourceFilter[];
+
+/** 線下來源的 eventRegistrations.source 值 */
+export const OFFLINE_SOURCES = ["offline", "walk_in"];
+
 // 篩選選項只帶代碼與翻譯 key（events.registrations.filters.*），顯示文字由元件翻譯
 export const PAYMENT_OPTIONS = [
   { value: "all", labelKey: "all" },

@@ -14,7 +14,8 @@ type CheckInSheetProps = {
   registration: Pick<
     Registration,
     "contactName" | "totalAmount" | "paymentStatus" | "itemSummary" | "attendees"
-  >;
+  > &
+    Partial<Pick<Registration, "number" | "receivedBy">>;
   /** 管理員為 true：看得到金額，也能順手確認收款 */
   canManage: boolean;
   onClose: () => void;
@@ -118,7 +119,12 @@ export function CheckInSheet({
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-[15px] text-muted-ink">{subtitle}</p>
-          {!multiple && waiting[0] && <RoleBadge role={waiting[0].role} />}
+          <span className="flex items-center gap-2">
+            {reg.number != null && (
+              <span className="font-display text-[15px] font-bold text-muted-ink tabular-nums">{`#${reg.number}`}</span>
+            )}
+            {!multiple && waiting[0] && <RoleBadge role={waiting[0].role} />}
+          </span>
         </div>
 
         {multiple && (
@@ -172,9 +178,15 @@ export function CheckInSheet({
         )}
 
         <dl className="rounded-2xl bg-paper px-4 text-[15px]">
+          {reg.receivedBy && (
+            <div className="flex justify-between gap-4 border-b border-hairline py-3">
+              <dt className="shrink-0 text-muted-ink">{t("sheet.receivedBy")}</dt>
+              <dd className="text-right font-semibold text-ink">{reg.receivedBy}</dd>
+            </div>
+          )}
           <div className="flex justify-between gap-4 py-3">
             <dt className="shrink-0 text-muted-ink">{t("sheet.ticket")}</dt>
-            <dd className="text-right font-semibold text-ink">{reg.itemSummary}</dd>
+            <dd className="text-right font-semibold text-ink">{reg.itemSummary || "—"}</dd>
           </div>
           <div className="flex justify-between gap-4 border-t border-hairline py-3">
             <dt className="shrink-0 text-muted-ink">{t("sheet.payment")}</dt>

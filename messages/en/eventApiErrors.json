@@ -98,6 +98,7 @@
   },
   "export": {
     "header": {
+      "number": "No.",
       "registrationKey": "Registration ID",
       "contact": "Contact",
       "phone": "Phone",
@@ -112,6 +113,7 @@
       "paymentStatus": "Payment status",
       "checkIn": "Check-in status",
       "source": "Source",
+      "receivedBy": "Registered with",
       "createdAt": "Registered at"
     },
     "role": {
@@ -126,7 +128,8 @@
     },
     "source": {
       "online": "Online",
-      "walkIn": "Walk-in"
+      "walkIn": "Walk-in",
+      "offline": "Offline"
     },
     "cash": "Cash",
     "checkedIn": "Checked in",
@@ -143,5 +146,13 @@
     "missingCount": "Please enter a price for picking {count}",
     "invalidAmount": "The price for picking {count} must be a whole number of 0 or more",
     "invalidGift": "The free ticket for picking {count} is invalid; please choose again"
+  },
+  "offline": {
+    "nameRequired": "Please enter a name",
+    "invalidAmount": "Amount must be a whole number, 0 or more"
+  },
+  "guests": {
+    "nameRequired": "Please enter a name",
+    "notFound": "This person is not on the guest list"
   }
 }

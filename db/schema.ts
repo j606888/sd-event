@@ -422,12 +422,23 @@ export const eventRegistrations = pgTable("event_registrations", {
     .references(() => events.id, { onDelete: "cascade" }),
   purchaseItemId: integer("purchase_item_id")
     .references(() => eventPurchaseItems.id, { onDelete: "set null" }),
-  /** 聯絡人資訊（現場報名可只填姓名，故電話/信箱允許為空） */
+  /**
+   * 這場活動的第幾筆報名（#1、#2…），網址 /events/[eventId]/[number] 用它找人。
+   * 由資料庫 trigger（set_event_registration_number，見 migration 0023）在 INSERT 時編號，
+   * 程式不用給值；隱藏、退款都不會重編。
+   */
+  number: integer("number").notNull().default(0),
+  /** 聯絡人資訊（現場、線下報名可只填姓名，故電話/信箱允許為空） */
   contactName: text("contact_name").notNull(),
   contactPhone: text("contact_phone"),
   contactEmail: text("contact_email"),
-  /** 報名來源："online"（公開表單）| "walk_in"（現場由主辦建立） */
+  /**
+   * 報名來源："online"（公開表單）| "walk_in"（當天在門口建立）|
+   * "offline"（認識的人事先跟主辦報名，由主辦補登）
+   */
   source: text("source").notNull().default("online"),
+  /** 線下報名是報給誰（如「尚恩」）；選單的選項就是團隊填過的值，不另外存一張表 */
+  receivedBy: text("received_by"),
   /** 付款資訊 */
   paymentMethod: text("payment_method"), // "Line Pay", "Bank Transfer", "Other", "Cash"
   /** 實付金額（已折扣）；原價 = totalAmount + discountAmount */
@@ -461,6 +472,29 @@ export const eventRegistrations = pgTable("event_registrations", {
 }, (t) => [
   index("idx_reg_event_id").on(t.eventId),
   index("idx_reg_reg_key").on(t.registrationKey),
+  unique("uniq_reg_event_number").on(t.eventId, t.number),
+]);
+
+// ============ Event Guests (邀請名單) ============
+// 受邀的老師、DJ、評審：不付款、沒有 QR 憑證，也不算進報名人數與收入，所以不放在報名記錄裡。
+export const eventGuests = pgTable("event_guests", {
+  id: serial("id").primaryKey(),
+  eventId: integer("event_id")
+    .notNull()
+    .references(() => events.id, { onDelete: "cascade" }),
+  /** 邀請名單自己的編號（G1、G2…），與報名的 # 編號分開 */
+  number: integer("number").notNull(),
+  name: text("name").notNull(),
+  /** 來自哪間教室 */
+  studio: text("studio"),
+  /** 這個人是誰（如「表演老師」） */
+  note: text("note"),
+  checkedIn: boolean("checked_in").default(false).notNull(),
+  checkedInAt: timestamp("checked_in_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (t) => [
+  unique("uniq_guest_event_number").on(t.eventId, t.number),
 ]);
 
 // ============ Event Registration Purchase Items (報名購買項目，用於多選) ============

@@ -11,6 +11,8 @@ import { richText } from "@/lib/rich-text";
 
 type EventNumbersStripProps = {
   eventId: string;
+  /** 邀請名單人數，不算在報名人數裡 */
+  guestCount?: number;
   onShowAll: () => void;
   onShowNotEntered: () => void;
   onShowAwaitingConfirmation: () => void;
@@ -39,6 +41,7 @@ const mutedUnit = (chunks: ReactNode) => (
  */
 export function EventNumbersStrip({
   eventId,
+  guestCount = 0,
   onShowAll,
   onShowNotEntered,
   onShowAwaitingConfirmation,
@@ -88,6 +91,11 @@ export function EventNumbersStrip({
         {/* 手機只有這一格，寬度夠放比例條；桌機四格並排，用小標籤 */}
         <span className="mt-1 w-full sm:hidden">
           <RoleRatioBar counts={roleCounts} />
+          {guestCount > 0 && (
+            <span className="mt-1 block text-[13px] text-muted-ink">
+              {t("strip.guests", { count: guestCount })}
+            </span>
+          )}
           {refundedCount > 0 && (
             <span className="mt-1 block text-[13px] text-muted-ink">
               {t("strip.refunded", { count: refundedCount })}
@@ -102,6 +110,11 @@ export function EventNumbersStrip({
           <span className="rounded-md bg-field px-1.5 py-0.5 text-muted-ink">
             {t("strip.notSure", { count: roleCounts["Not sure"] })}
           </span>
+          {guestCount > 0 && (
+            <span className="py-0.5 font-medium text-muted-ink">
+              {t("strip.guests", { count: guestCount })}
+            </span>
+          )}
           {refundedCount > 0 && (
             <span className="py-0.5 font-medium text-muted-ink">
               {t("strip.refunded", { count: refundedCount })}

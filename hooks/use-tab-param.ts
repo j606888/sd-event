@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 
 /**
  * 順序即顯示順序：開賣後每天在用的（報名狀況、驗票入場、統計）在前，設定類在後。
@@ -41,7 +41,6 @@ export function useTabParam(
   defaultTab?: EventTabId
 ): [EventTabId, (tab: EventTabId) => void] {
   const searchParams = useSearchParams();
-  const router = useRouter();
   const pathname = usePathname();
 
   const raw = searchParams.get("tab");
@@ -56,10 +55,13 @@ export function useTabParam(
     (next: EventTabId) => {
       const params = new URLSearchParams(searchParams.toString());
       params.set("tab", next);
-      // replace：切分頁不堆瀏覽紀錄，「上一頁」直接回活動列表
-      router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+      // 開著某一位的明細（/events/19/12）時切分頁，網址回到 /events/19
+      const base = pathname.replace(/^(\/events\/\d+)\/.+$/, "$1");
+      // replace：切分頁不堆瀏覽紀錄，「上一頁」直接回活動列表。
+      // 用 history 而不是 router：編號網址是另一個路由，換過去會整頁重新載入
+      window.history.replaceState(null, "", `${base}?${params.toString()}`);
     },
-    [router, pathname, searchParams]
+    [pathname, searchParams]
   );
 
   return [tab, setTab];
