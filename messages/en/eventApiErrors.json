@@ -10,6 +10,7 @@
   "invalidAttendees": "Enter a name and role for at least one attendee",
   "totalAmountError": "Couldn't calculate the total amount",
   "registrationNotFound": "Registration not found",
+  "notRejected": "This registration is no longer rejected. Please refresh the page.",
   "events": {
     "createInvalid": "Please provide a valid teamId and title",
     "createFailed": "Couldn't create the event",

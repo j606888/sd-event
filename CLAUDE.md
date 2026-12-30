@@ -120,7 +120,7 @@ Key relationships:
 
 Both `events` and `eventRegistrations` use opaque `publicKey`/`registrationKey` strings (nanoid) for public-facing URLs instead of numeric IDs.
 
-Payment flow: `pending → reported → confirmed | rejected`. Attendees upload a payment screenshot at `/report-payment/[registrationKey]`, which triggers a Resend email to the organizer.
+Payment flow: `pending → reported → confirmed | rejected`. Attendees upload a payment screenshot at `/report-payment/[registrationKey]`, which triggers a Resend email to the organizer. A mistaken rejection is reversed with `POST .../registrations/[registrationId]/undo-reject`: the previous status is not stored, so `lib/undo-reject.ts` infers it (never `confirmed` for online sign-ups), and the registration is unhidden too.
 
 ### Client-side data fetching
 

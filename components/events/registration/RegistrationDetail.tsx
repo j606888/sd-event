@@ -38,6 +38,7 @@ import { FlagBadge } from "./FlagBadge";
 import { formatClockTime, formatTimestamp } from "@/lib/format-event-date";
 import { useReadOnly } from "@/hooks/use-session";
 import { cn } from "@/lib/utils";
+import { statusAfterUndoReject } from "@/lib/undo-reject";
 import type { RegistrationDetailData } from "@/types/registration";
 
 type RegistrationDetailProps = {
@@ -64,6 +65,8 @@ type RegistrationDetailProps = {
   /** 標記為已退款／撤銷退款；不給就不顯示 */
   onRefund?: (input: RefundInput) => Promise<void>;
   onUndoRefund?: () => Promise<void>;
+  /** 取消「已拒絕」（按錯時用）；不給就不顯示 */
+  onUndoReject?: () => Promise<void>;
   /**
    * page：整頁明細，含返回與上一筆／下一筆（手機、平板）。
    * panel：桌機名單右側的窄欄，名單還在旁邊所以只留關閉鈕，內容改單欄。
@@ -184,6 +187,7 @@ export function RegistrationDetail({
   onResendEmail,
   onRefund,
   onUndoRefund,
+  onUndoReject,
   layout = "page",
 }: RegistrationDetailProps) {
   const isPanel = layout === "panel";
@@ -210,6 +214,7 @@ export function RegistrationDetail({
   const [hiddenConfirmOpen, setHiddenConfirmOpen] = useState(false);
   const [refundOpen, setRefundOpen] = useState(false);
   const [undoRefundOpen, setUndoRefundOpen] = useState(false);
+  const [undoRejectOpen, setUndoRejectOpen] = useState(false);
   const [resendState, setResendState] = useState<"idle" | "sending" | "sent">("idle");
   const [resendError, setResendError] = useState<string | null>(null);
 
@@ -375,6 +380,16 @@ export function RegistrationDetail({
 
         {!readOnly && canManage && (
           <div className="flex shrink-0 items-center gap-2">
+            {registration.paymentStatus === "rejected" && onUndoReject && (
+              <Button
+                type="button"
+                onClick={() => setUndoRejectOpen(true)}
+                className="h-[38px] gap-1.5 bg-brand px-3.5 font-semibold text-ink hover:bg-brand-hover"
+              >
+                <Undo2 className="size-4" />
+                <span>{t("detail.undoReject")}</span>
+              </Button>
+            )}
             {isAwaitingPayment ? (
               <Button
                 type="button"
@@ -847,6 +862,20 @@ export function RegistrationDetail({
         pendingLabel={tCommon("processing")}
         destructive
         onConfirm={() => onStatusUpdate("rejected")}
+      />
+
+      {/* 取消已拒絕 */}
+      <ConfirmActionDrawer
+        open={undoRejectOpen}
+        onClose={() => setUndoRejectOpen(false)}
+        title={t("detail.undoRejectDrawer.title")}
+        description={t(`detail.undoRejectDrawer.${statusAfterUndoReject(registration)}`)}
+        summary={registration.hidden ? t("detail.undoRejectDrawer.alsoUnhide") : undefined}
+        confirmLabel={t("detail.undoRejectDrawer.confirm")}
+        pendingLabel={tCommon("processing")}
+        onConfirm={async () => {
+          if (onUndoReject) await onUndoReject();
+        }}
       />
 
       {/* 標記退款 */}
