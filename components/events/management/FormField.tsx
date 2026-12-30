@@ -8,11 +8,13 @@ import { useTranslations } from "next-intl";
 export function FormField({
   label,
   optional = false,
+  note,
   as: Tag = "label",
   children,
 }: {
   label: string;
   optional?: boolean;
+  note?: string;
   as?: "label" | "div";
   children: ReactNode;
 }) {
@@ -22,6 +24,7 @@ export function FormField({
       <span>
         <span>{label}</span>
         {optional && <span className="ml-1 font-normal text-muted-ink">{t("optional")}</span>}
+        {note && <span className="ml-1 font-normal text-muted-ink">{note}</span>}
       </span>
       {children}
     </Tag>

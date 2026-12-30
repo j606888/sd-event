@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import { customAlphabet } from "nanoid";
-import { and, asc, count, desc, eq, isNotNull } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNotNull } from "drizzle-orm";
 import { db } from "@/db";
 import {
   eventAttendees,
   eventPriceTiers,
+  eventPurchaseItemGroups,
   eventPurchaseItemPrices,
   eventPurchaseItems,
   eventRegistrationPurchaseItems,
@@ -14,6 +15,8 @@ import {
 import { getSession } from "@/lib/auth";
 import { requireAuth } from "@/lib/api-auth";
 import { apiError } from "@/lib/api-error";
+import { priceRegistrationLines } from "@/lib/combo-data";
+import type { PricedLine } from "@/lib/combo-pricing";
 import { requireEventAdmin } from "@/lib/event-access";
 import { resolveUnitPrices } from "@/lib/registration-pricing";
 
@@ -72,27 +75,32 @@ export async function POST(request: Request, { params }: Params) {
     return apiError("eventApiErrors.offline.invalidAmount", 400);
   }
 
-  let item: { id: number; name: string; amount: number } | null = null;
-  let unitAmount: number | null = null;
+  // 票券可以選多種；purchaseItemId 是舊版畫面送的單張格式，更新前就開著的分頁還會用到
+  const rawIds: unknown[] = Array.isArray(body.purchaseItemIds)
+    ? body.purchaseItemIds
+    : body.purchaseItemId != null
+      ? [body.purchaseItemId]
+      : [];
+  const itemIds = [...new Set(rawIds.map(Number))];
+  if (itemIds.some((id) => !Number.isInteger(id))) {
+    return apiError("eventApiErrors.invalidPurchaseItem", 400);
+  }
+
+  let pricedLines: PricedLine[] = [];
   let tierName: string | null = null;
-  if (body.purchaseItemId != null) {
-    const [found] = await db
-      .select({
-        id: eventPurchaseItems.id,
-        name: eventPurchaseItems.name,
-        amount: eventPurchaseItems.amount,
-      })
-      .from(eventPurchaseItems)
-      .where(
-        and(
-          eq(eventPurchaseItems.id, Number(body.purchaseItemId)),
-          eq(eventPurchaseItems.eventId, eventId)
-        )
-      )
-      .limit(1);
-    if (!found) return apiError("eventApiErrors.invalidPurchaseItem", 400);
-    item = found;
-    const [tiers, prices] = await Promise.all([
+  if (itemIds.length > 0) {
+    const [items, groups, tiers, prices] = await Promise.all([
+      db
+        .select({
+          id: eventPurchaseItems.id,
+          name: eventPurchaseItems.name,
+          amount: eventPurchaseItems.amount,
+          seatCount: eventPurchaseItems.seatCount,
+          groupId: eventPurchaseItems.groupId,
+        })
+        .from(eventPurchaseItems)
+        .where(and(eq(eventPurchaseItems.eventId, eventId), inArray(eventPurchaseItems.id, itemIds))),
+      db.select().from(eventPurchaseItemGroups).where(eq(eventPurchaseItemGroups.eventId, eventId)),
       db
         .select()
         .from(eventPriceTiers)
@@ -101,11 +109,14 @@ export async function POST(request: Request, { params }: Params) {
       db
         .select()
         .from(eventPurchaseItemPrices)
-        .where(eq(eventPurchaseItemPrices.purchaseItemId, found.id)),
+        .where(inArray(eventPurchaseItemPrices.purchaseItemId, itemIds)),
     ]);
-    const resolved = resolveUnitPrices([found], tiers, prices, new Date());
-    unitAmount = resolved.unitPriceById.get(found.id) ?? found.amount;
-    tierName = resolved.activeTier?.name ?? null;
+    if (items.length !== itemIds.length) return apiError("eventApiErrors.invalidPurchaseItem", 400);
+
+    // 單價快照、組合價與附贈票的算法與公開報名一致；實收金額以主辦填的為準
+    const { activeTier, unitPriceById } = resolveUnitPrices(items, tiers, prices, new Date());
+    pricedLines = await priceRegistrationLines(groups, items, unitPriceById, activeTier?.id ?? null);
+    tierName = activeTier?.name ?? null;
   }
 
   try {
@@ -123,13 +134,17 @@ export async function POST(request: Request, { params }: Params) {
           paymentStatus: body.paid === true || amount === 0 ? "confirmed" : "pending",
         })
         .returning();
-      if (item) {
-        await tx.insert(eventRegistrationPurchaseItems).values({
-          registrationId: reg.id,
-          purchaseItemId: item.id,
-          unitAmount,
-          tierName,
-        });
+      if (pricedLines.length > 0) {
+        await tx.insert(eventRegistrationPurchaseItems).values(
+          pricedLines.map((line) => ({
+            registrationId: reg.id,
+            purchaseItemId: line.itemId,
+            unitAmount: line.unitPrice,
+            tierName,
+            comboTitle: line.comboTitle,
+            isGift: line.isGift,
+          }))
+        );
       }
       await tx.insert(eventAttendees).values({ registrationId: reg.id, name, role });
       return reg;

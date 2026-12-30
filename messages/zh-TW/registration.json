@@ -204,6 +204,7 @@
     "addReceiver": "加入",
     "noReceiver": "不指定",
     "ticket": "票券",
+    "ticketHint": "（可以選多種）",
     "amount": "金額（NT$）",
     "paidQuestion": "錢收到了嗎？",
     "paidYes": "已收到",
