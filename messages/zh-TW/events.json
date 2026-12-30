@@ -110,11 +110,9 @@
   "strip": {
     "headcount": "報名人數",
     "notSure": "不確定 {count}",
-    "refunded": "另有 {count} 筆已退款",
-    "guests": "另有 {count} 位受邀",
     "checkedIn": "已入場",
-    "notCheckedInRemaining": "還有 {count} 人未入場 →",
-    "toVerify": "{amount} 等你核對 →",
+    "notCheckedInRemaining": "還有 {count} 人未入場",
+    "toVerify": "{amount} 等你核對",
     "allVerified": "都對完了",
     "collected": "已入帳",
     "refundedExcluded": "已退款 {amount}，不計入",
@@ -131,11 +129,13 @@
     "clearItemFilter": "清除報名項目篩選",
     "filterDrawer": {
       "title": "篩選條件",
+      "source": "來源",
       "payment": "狀態",
       "item": "報名項目",
       "checkIn": "入場狀態",
       "coupon": "折扣碼",
-      "hidden": "顯示"
+      "hidden": "顯示",
+      "show": "看 {count} 筆報名"
     },
     "filters": {
       "payment": {
@@ -172,16 +172,34 @@
     "addOffline": "線下報名",
     "addGuest": "邀請名單",
     "noGuestsTitle": "邀請名單還沒有人",
-    "noGuestsHint": "用上面的「邀請名單」加入老師或嘉賓，當天按一下就能入場。",
+    "noGuestsHint": "用上面的「新增」加入老師或嘉賓，當天按一下就能入場。",
     "confirmPaymentFailed": "確認收款失敗，請重試",
     "paymentCellsAria": "依付款狀況篩選",
     "paymentCells": {
       "all": "全部",
       "reported": "待確認",
       "pending": "未付款",
-      "confirmed": "已付款"
+      "confirmed": "已付款",
+      "guest": "邀請"
     },
-    "clearCheckInFilter": "清除入場狀態篩選"
+    "clearCheckInFilter": "清除入場狀態篩選",
+    "searchPlaceholderShort": "搜尋姓名、編號",
+    "filterButton": "篩選",
+    "exportList": "匯出名單",
+    "clearSourceFilter": "清除來源篩選",
+    "addMenu": {
+      "button": "新增",
+      "walkInHint": "人在現場，收錢後直接入場",
+      "offlineHint": "私下跟你或夥伴報名的人",
+      "guestHint": "老師、嘉賓，不用付款"
+    },
+    "summary": {
+      "registrations": "{count} 筆報名（{people} 人）",
+      "guests": "{count} 位邀請",
+      "refunded": "{count} 筆已退款",
+      "separator": "＋",
+      "guestsOnly": "{count} 位邀請，不算在報名人數裡"
+    }
   },
   "registrationRow": {
     "viewDetailAria": "查看 {name} 的報名明細",

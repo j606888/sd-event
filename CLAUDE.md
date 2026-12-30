@@ -30,6 +30,9 @@ What it does well, and why each piece exists:
   opens on 驗票入場 on the event day (`lib/event-day.ts`) and always for staff. Tapping 入場 only opens
   `CheckInSheet` (scanning a QR code opens the same sheet); nothing is written until 確定入場 (invited guests are the exception: one tap, with undo). Brand colour is reserved for things you can tap — never
   use it as the background of an info number.
+- **報名狀況 toolbar** — one row of tabs (`RegistrationViewTabs`: payment status plus 邀請, since guests never pay),
+  one filter button (online/offline lives in that drawer) and one 新增 menu (`AddEntryMenu`: walk-in, offline, guest).
+  Don't add a second row of filters or another add button here. The numbers above it (`EventNumbersStrip`) are not clickable.
 - **Ticket settings are read-first** — existing tickets open in `TicketSummary`; the full editor sits behind
   進階設定.
 - **QR check-in** — the standout feature at the door. Attendees show a QR voucher; staff scan it at

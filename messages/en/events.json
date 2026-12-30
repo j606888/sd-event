@@ -110,11 +110,9 @@
   "strip": {
     "headcount": "Attendees",
     "notSure": "Not sure {count}",
-    "refunded": "+{count} refunded",
-    "guests": "+{count, plural, one {# guest} other {# guests}}",
     "checkedIn": "Checked in",
-    "notCheckedInRemaining": "{count} not checked in yet →",
-    "toVerify": "{amount} to verify →",
+    "notCheckedInRemaining": "{count} not checked in yet",
+    "toVerify": "{amount} to verify",
     "allVerified": "All caught up",
     "collected": "Collected",
     "refundedExcluded": "{amount} refunded, not included",
@@ -131,11 +129,13 @@
     "clearItemFilter": "Clear ticket filter",
     "filterDrawer": {
       "title": "Filters",
+      "source": "Source",
       "payment": "Status",
       "item": "Ticket",
       "checkIn": "Check-in status",
       "coupon": "Coupon code",
-      "hidden": "Show"
+      "hidden": "Show",
+      "show": "Show {count, plural, one {# registration} other {# registrations}}"
     },
     "filters": {
       "payment": {
@@ -172,16 +172,34 @@
     "addOffline": "Offline sign-up",
     "addGuest": "Guest list",
     "noGuestsTitle": "No guests yet",
-    "noGuestsHint": "Add teachers and guests with “Guest list” above. They check in with one tap.",
+    "noGuestsHint": "Add teachers and guests with “Add” above. They check in with one tap.",
     "confirmPaymentFailed": "Couldn't confirm payment. Please try again.",
     "paymentCellsAria": "Filter by payment",
     "paymentCells": {
       "all": "All",
       "reported": "To confirm",
       "pending": "Unpaid",
-      "confirmed": "Paid"
+      "confirmed": "Paid",
+      "guest": "Guests"
     },
-    "clearCheckInFilter": "Clear check-in filter"
+    "clearCheckInFilter": "Clear check-in filter",
+    "searchPlaceholderShort": "Name or number",
+    "filterButton": "Filters",
+    "exportList": "Export list",
+    "clearSourceFilter": "Clear source filter",
+    "addMenu": {
+      "button": "Add",
+      "walkInHint": "At the door: take payment and check in",
+      "offlineHint": "Signed up with you or a teammate directly",
+      "guestHint": "Teachers and guests, no payment"
+    },
+    "summary": {
+      "registrations": "{count, plural, one {# registration} other {# registrations}} ({people, plural, one {# person} other {# people}})",
+      "guests": "{count, plural, one {# guest} other {# guests}}",
+      "refunded": "{count} refunded",
+      "separator": " + ",
+      "guestsOnly": "{count, plural, one {# guest} other {# guests}}, not counted as attendees"
+    }
   },
   "registrationRow": {
     "viewDetailAria": "View {name}'s registration details",
