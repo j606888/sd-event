@@ -208,11 +208,9 @@ export function useUndoReject(eventId: string) {
       }
       return data;
     },
-    onSuccess: (_data, registrationId) => {
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["registrations", eventId] });
-      queryClient.invalidateQueries({
-        queryKey: ["registration", eventId, registrationId],
-      });
+      queryClient.invalidateQueries({ queryKey: ["registration", eventId] });
       queryClient.invalidateQueries({ queryKey: ["eventStats", eventId] });
     },
   });
