@@ -1,16 +1,18 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { Check } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Drawer } from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
 import { useEvent } from "@/hooks/use-event-detail";
 import { usePublicEvent } from "@/hooks/use-public-event";
 import { useCreateOffline } from "@/hooks/use-registrations";
-import { priceGroupSelection } from "@/lib/combo-pricing";
-import { defaultOfflineTicketId, offlineTicketOptions } from "@/lib/offline-ticket";
+import { isComboGroup, priceGroupSelection } from "@/lib/combo-pricing";
+import { defaultOfflineTicketId, offlineTicketOptions, toggleOfflineTicket } from "@/lib/offline-ticket";
 import { entryLabel } from "@/lib/registration-number";
 import { computeItemsTotal } from "@/lib/seat-count";
+import { cn } from "@/lib/utils";
 import { ChoiceChips } from "./ChoiceChips";
 import { FormField, SaveFooter } from "./FormField";
 import { ReceiverSelect } from "./ReceiverSelect";
@@ -37,7 +39,8 @@ export function OfflineDrawer({ eventId, onClose, onSaved }: OfflineDrawerProps)
 
   const [name, setName] = useState("");
   const [receivedBy, setReceivedBy] = useState("");
-  const [pickedTicketId, setPickedTicketId] = useState<number | null>(null);
+  /** null = 還沒選過，用預設那張 */
+  const [pickedTicketIds, setPickedTicketIds] = useState<number[] | null>(null);
   /** null = 還沒改過，跟著票價走 */
   const [amountInput, setAmountInput] = useState<string | null>(null);
   const [paid, setPaid] = useState<"yes" | "no">("yes");
@@ -46,11 +49,16 @@ export function OfflineDrawer({ eventId, onClose, onSaved }: OfflineDrawerProps)
   const [added, setAdded] = useState<string | null>(null);
 
   const tickets = event ? offlineTicketOptions(event) : [];
-  const ticketId = pickedTicketId ?? (event ? defaultOfflineTicketId(event) : null);
+  const defaultTicketId = event ? defaultOfflineTicketId(event) : null;
+  const ticketIds = pickedTicketIds ?? (defaultTicketId != null ? [defaultTicketId] : []);
+  const canCombine =
+    !!event && tickets.some((a) => tickets.some((b) => toggleOfflineTicket(event, [a.id], b.id).length > 1));
+  // 組合價看勾了幾項，單張沒有固定價格
+  const comboItemIds = new Set(
+    (event?.groups ?? []).filter(isComboGroup).flatMap((g) => g.items.map((item) => item.id))
+  );
   const ticketPrice =
-    event && ticketId != null
-      ? computeItemsTotal(priceGroupSelection(event.groups, [ticketId], event.purchaseItems).lines, 1)
-      : 0;
+    event ? computeItemsTotal(priceGroupSelection(event.groups, ticketIds, event.purchaseItems).lines, 1) : 0;
   const amountText = amountInput ?? (event ? String(ticketPrice) : "");
   const amount = amountText === "" ? 0 : Number(amountText);
 
@@ -65,7 +73,7 @@ export function OfflineDrawer({ eventId, onClose, onSaved }: OfflineDrawerProps)
       const { registration } = await create.mutateAsync({
         name: name.trim(),
         receivedBy,
-        purchaseItemId: ticketId,
+        purchaseItemIds: ticketIds,
         totalAmount: amount,
         paid: paid === "yes",
         role,
@@ -118,14 +126,46 @@ export function OfflineDrawer({ eventId, onClose, onSaved }: OfflineDrawerProps)
           <ReceiverSelect eventId={eventId} enabled value={receivedBy} onChange={setReceivedBy} />
         </FormField>
         {tickets.length > 1 && (
-          <FormField as="div" label={t("ticket")}>
-            <ChoiceChips
-              label={t("ticket")}
-              stacked
-              options={tickets.map((item) => ({ value: item.id, label: item.name }))}
-              value={ticketId}
-              onChange={setPickedTicketId}
-            />
+          <FormField as="div" label={t("ticket")} note={canCombine ? t("ticketHint") : undefined}>
+            <div role="group" aria-label={t("ticket")} className="flex flex-col gap-2">
+              {tickets.map((item) => {
+                const on = ticketIds.includes(item.id);
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="checkbox"
+                    aria-checked={on}
+                    onClick={() => {
+                      if (!event) return;
+                      setPickedTicketIds(toggleOfflineTicket(event, ticketIds, item.id));
+                      // 換了票，之前手動改的金額就不對了，重新跟著票價
+                      setAmountInput(null);
+                    }}
+                    className={cn(
+                      "flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-2xl border-2 px-3.5 py-2 text-left",
+                      on ? "border-brand bg-brand-soft" : "border-card-border bg-white"
+                    )}
+                  >
+                    <span
+                      aria-hidden
+                      className={cn(
+                        "flex size-6 shrink-0 items-center justify-center rounded-md border-2",
+                        on ? "border-ink bg-ink text-white" : "border-gray-400 bg-white"
+                      )}
+                    >
+                      {on && <Check className="size-4" strokeWidth={3} />}
+                    </span>
+                    <span className="min-w-0 flex-1 text-base font-semibold break-words text-ink">{item.name}</span>
+                    {!comboItemIds.has(item.id) && (
+                      <span className="shrink-0 text-base font-bold text-ink tabular-nums">
+                        {`NT$ ${item.amount.toLocaleString()}`}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
           </FormField>
         )}
         <FormField label={t("amount")}>

@@ -204,6 +204,7 @@
     "addReceiver": "Add",
     "noReceiver": "No one",
     "ticket": "Ticket",
+    "ticketHint": "(choose one or more)",
     "amount": "Amount (NT$)",
     "paidQuestion": "Have they paid?",
     "paidYes": "Paid",

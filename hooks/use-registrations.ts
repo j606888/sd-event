@@ -132,7 +132,7 @@ export function useCreateWalkIn(eventId: string) {
 export type CreateOfflineBody = {
   name: string;
   receivedBy: string;
-  purchaseItemId: number | null;
+  purchaseItemIds: number[];
   totalAmount: number;
   paid: boolean;
   role: string;
