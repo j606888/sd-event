@@ -33,6 +33,7 @@
     "unhide": "取消隱藏",
     "markRefunded": "標記為已退款…",
     "rejectPayment": "拒絕這筆付款",
+    "undoReject": "取消已拒絕",
     "refundRecord": {
       "refundedAmount": "已退款 NT${amount}",
       "date": "退款日期",
@@ -83,6 +84,14 @@
       "title": "拒絕這筆付款？",
       "description": "狀態會改為「已拒絕」。報名者仍可從自己的報名連結重新回報付款。",
       "confirm": "拒絕付款"
+    },
+    "undoRejectDrawer": {
+      "title": "取消「已拒絕」？",
+      "pending": "狀態會回到「未付款」。如果已經收到錢，請接著按「確認收款」。這一步不會寄信給報名者。",
+      "reported": "狀態會回到「待確認收款」。如果已經收到錢，請接著按「確認收款」。這一步不會寄信給報名者。",
+      "confirmed": "狀態會回到「已收款」。這一步不會寄信給報名者。",
+      "alsoUnhide": "這筆報名目前是隱藏的，會一起取消隱藏，重新出現在名單與統計中。",
+      "confirm": "恢復這筆報名"
     },
     "undoRefundDrawer": {
       "title": "撤銷退款？",

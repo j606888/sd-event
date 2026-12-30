@@ -10,6 +10,7 @@
   "invalidAttendees": "請提供至少一位有效的參加者（姓名與角色）",
   "totalAmountError": "總金額計算錯誤",
   "registrationNotFound": "找不到報名記錄",
+  "notRejected": "這筆報名目前不是「已拒絕」，請重新整理頁面",
   "events": {
     "createInvalid": "請提供有效的 teamId 與 title",
     "createFailed": "建立失敗",

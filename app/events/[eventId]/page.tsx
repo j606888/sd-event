@@ -30,6 +30,7 @@ import { EVENT_TABS, FORM_TAB_IDS, STAFF_TAB_IDS, useTabParam } from "@/hooks/us
 import {
   useRegistrations,
   useRegistrationDetail,
+  useUndoReject,
   useUpdateRegistration,
   useCheckIn,
   useUndoCheckIn,
@@ -147,6 +148,7 @@ function EventDetailPageInner() {
   const selectedRegistration = registrationDetailQuery.data ?? null;
 
   const updateRegistration = useUpdateRegistration(eventId);
+  const undoReject = useUndoReject(eventId);
   const refundRegistration = useRefundRegistration(eventId);
   const checkInMutation = useCheckIn(eventId);
   const undoCheckInMutation = useUndoCheckIn(eventId);
@@ -555,6 +557,11 @@ function EventDetailPageInner() {
                             registrationId: selectedRegistrationId,
                             patch: { paymentStatus: status },
                           });
+                        }
+                      }}
+                      onUndoReject={async () => {
+                        if (selectedRegistrationId) {
+                          await undoReject.mutateAsync(selectedRegistrationId);
                         }
                       }}
                       onHiddenToggle={async (hidden) => {

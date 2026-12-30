@@ -33,6 +33,7 @@
     "unhide": "Unhide",
     "markRefunded": "Mark as refunded…",
     "rejectPayment": "Reject this payment",
+    "undoReject": "Undo rejection",
     "refundRecord": {
       "refundedAmount": "Refunded NT${amount}",
       "date": "Date",
@@ -83,6 +84,14 @@
       "title": "Reject this payment?",
       "description": "The status will change to “Rejected”. The registrant can still report payment again from their registration link.",
       "confirm": "Reject payment"
+    },
+    "undoRejectDrawer": {
+      "title": "Undo rejection?",
+      "pending": "The status goes back to “Unpaid”. If you have received the money, confirm the payment next. The registrant won't be emailed for this step.",
+      "reported": "The status goes back to “Awaiting confirmation”. If you have received the money, confirm the payment next. The registrant won't be emailed for this step.",
+      "confirmed": "The status goes back to “Paid”. The registrant won't be emailed.",
+      "alsoUnhide": "This registration is hidden. It will also be unhidden and show up in the list and stats again.",
+      "confirm": "Restore registration"
     },
     "undoRefundDrawer": {
       "title": "Undo refund?",
