@@ -28,12 +28,20 @@ What it does well, and why each piece exists:
 - **Two daily tabs on the event page** — 報名狀況 (`registrations`: who signed up, payment status) and
   驗票入場 (`door`, `components/events/door/`: search by name/email/phone, scan, walk-in, check in). The page
   opens on 驗票入場 on the event day (`lib/event-day.ts`) and always for staff. Tapping 入場 only opens
-  `CheckInSheet` (scanning a QR code opens the same sheet); nothing is written until 確定入場. Brand colour is reserved for things you can tap — never
+  `CheckInSheet` (scanning a QR code opens the same sheet); nothing is written until 確定入場 (invited guests are the exception: one tap, with undo). Brand colour is reserved for things you can tap — never
   use it as the background of an info number.
 - **Ticket settings are read-first** — existing tickets open in `TicketSummary`; the full editor sits behind
   進階設定.
 - **QR check-in** — the standout feature at the door. Attendees show a QR voucher; staff scan it at
   `/events/[eventId]/scan` and mark each attendee checked in, replacing the printed paper list.
+- **Registration numbers** — every registration has a per-event number (#1, #2…), assigned by a Postgres trigger
+  (`set_event_registration_number`, migration 0023), never by app code, and never renumbered. `/events/19/12` opens
+  that person and `/events/19/g1` opens guest G1: the route renders the same event page, which reads the number from
+  the path (`hooks/use-entry-ref.ts`, `lib/registration-number.ts`) and changes it with the history API so nothing reloads.
+- **Offline sign-ups** (`source = "offline"`) — people who signed up with an organizer directly. Only a name is
+  required; `receivedBy` (報給誰) reuses names the team typed before. No QR, no email. The 線下 filter also covers walk-ins.
+- **Guest list** (`eventGuests`) — invited teachers and guests, separate from registrations: no payment, no QR, own
+  numbering (G1…), one tap to check in with undo. Not counted in registration stats.
 - **On-site (walk-in / cash) registration** — organizers can register someone who shows up at the
   door, charge cash, and check them in on the spot, from a phone. See the walk-in endpoint
   `app/api/events/[eventId]/registrations/walk-in/route.ts` and `WalkInDrawer`.
@@ -86,6 +94,7 @@ Local `DATABASE_URL` (already set in `.env`): `postgresql://postgres:password@lo
 |------|---------|
 | `app/events/` | Authenticated organizer dashboard — list, create, manage events |
 | `app/events/[eventId]/` | Event detail + registrations management |
+| `app/events/[eventId]/[number]/` | Same page with one registration (`12`) or guest (`g1`) open |
 | `app/events/[eventId]/scan/` | QR code check-in scanner |
 | `app/e/[publicKey]/` | Public event registration page (no auth required) |
 | `app/entry-voucher/[registrationKey]/` | QR voucher shown to attendees |
@@ -115,6 +124,7 @@ Key relationships:
 - **Teams → Events** — a team owns many events
 - **Events → EventRegistrations** — registrations are scoped to events
 - **EventRegistrations → EventAttendees** — each registration has one or more attendees (dancers: `Leader`, `Follower`, `Not sure`)
+- **Events → EventGuests** — the invited guest list, not tied to registrations
 - **Events → EventPurchaseItems** — ticket types/price options; can be `hidden` to preserve history without showing them in new registrations
 - **Events → EventLocations / Organizers / BankInfos** — reusable team-level resources linked to events
 

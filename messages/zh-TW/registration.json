@@ -21,6 +21,10 @@
     "summaryWithAmount": "{count} 人 · NT${amount} · {source} {time}",
     "sourceWalkIn": "現場報名",
     "sourceOnline": "線上報名",
+    "sourceOffline": "線下報名",
+    "receivedBy": "報給{name}",
+    "copyLink": "複製連結",
+    "linkCopied": "已複製",
     "confirmPayment": "確認收款",
     "moreActions": "更多操作",
     "editRegistration": "編輯報名資料",
@@ -77,6 +81,7 @@
     "confirmPaymentDrawer": {
       "title": "確認收款？",
       "description": "這筆報名還沒有回報付款。確認後系統會寄出收款確認信，狀態改為「已確認收款」。",
+      "descriptionNoEmail": "確認後狀態改為「已確認收款」。這筆沒有留 Email，不會寄信。",
       "summary": "{name} · {count} 人",
       "confirm": "仍要確認收款"
     },
@@ -187,6 +192,27 @@
     "required": "必選",
     "optional": "加購，可以不選",
     "more": "更多選項"
+  },
+  "offline": {
+    "title": "線下報名",
+    "optional": "（可不填）",
+    "name": "名字",
+    "namePlaceholder": "誰要參加",
+    "receivedBy": "報給誰",
+    "receivedByPlaceholder": "選一個人",
+    "newReceiver": "新增其他人",
+    "addReceiver": "加入",
+    "noReceiver": "不指定",
+    "ticket": "票券",
+    "amount": "金額（NT$）",
+    "paidQuestion": "錢收到了嗎？",
+    "paidYes": "已收到",
+    "paidNo": "還沒收",
+    "role": "舞蹈角色",
+    "saveAndNext": "儲存，再加一位",
+    "added": "{number} {name} 已加入",
+    "nameRequired": "請先填名字",
+    "failed": "線下報名失敗，請重試"
   },
   "edit": {
     "title": "編輯報名",

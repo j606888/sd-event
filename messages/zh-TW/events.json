@@ -61,7 +61,9 @@
     "draftNotice": "活動尚未發布：報名連結僅團隊成員能預覽，按「發布」後才對外開放報名。",
     "prevPage": "上一頁",
     "nextPage": "下一頁",
-    "pageOf": "第 {page} / {total} 頁"
+    "pageOf": "第 {page} / {total} 頁",
+    "entryNotFound": "這場活動沒有編號 {number} 的人",
+    "backToEntries": "回到名單"
   },
   "tabs": {
     "registrations": "報名狀況",
@@ -109,6 +111,7 @@
     "headcount": "報名人數",
     "notSure": "不確定 {count}",
     "refunded": "另有 {count} 筆已退款",
+    "guests": "另有 {count} 位受邀",
     "checkedIn": "已入場",
     "notCheckedInRemaining": "還有 {count} 人未入場 →",
     "toVerify": "{amount} 等你核對 →",
@@ -119,7 +122,7 @@
   },
   "registrations": {
     "searchAria": "搜尋報名者",
-    "searchPlaceholder": "輸入姓名、電話或 Email 找人",
+    "searchPlaceholder": "搜尋編號、姓名、電話或 Email",
     "clearSearch": "清除搜尋",
     "matchedTotal": "共 {count} 筆",
     "exportAria": "匯出 CSV",
@@ -166,6 +169,10 @@
     "emptyTitle": "還沒有人報名",
     "emptyHint": "把報名表單分享出去，或先幫到場的人現場報名。",
     "walkIn": "現場報名",
+    "addOffline": "線下報名",
+    "addGuest": "邀請名單",
+    "noGuestsTitle": "邀請名單還沒有人",
+    "noGuestsHint": "用上面的「邀請名單」加入老師或嘉賓，當天按一下就能入場。",
     "confirmPaymentFailed": "確認收款失敗，請重試",
     "paymentCellsAria": "依付款狀況篩選",
     "paymentCells": {
@@ -178,11 +185,11 @@
   },
   "registrationRow": {
     "viewDetailAria": "查看 {name} 的報名明細",
-    "walkIn": "現場",
     "hidden": "已隱藏",
     "partiallyCheckedIn": "{checked}/{total} 已入場",
     "confirmPayment": "確認收款",
-    "checkedIn": "已入場"
+    "checkedIn": "已入場",
+    "receivedBy": "報給{name}"
   },
   "draftChecklist": {
     "missingTitle": "還差 {count} 件事就能發布",
@@ -233,7 +240,7 @@
     "ofTotal": "／ {total} 人",
     "notArrived": "還有 {count} 人沒到",
     "searchAria": "搜尋要入場的人",
-    "searchPlaceholder": "搜尋姓名、Email 或電話",
+    "searchPlaceholder": "搜尋編號、姓名或電話",
     "clearSearch": "清除搜尋",
     "scan": "掃描 QR Code",
     "walkIn": "現場報名",
@@ -266,7 +273,49 @@
       "ticket": "票券",
       "payment": "付款",
       "viewTransfer": "看轉帳資料",
-      "viewDetail": "看報名明細"
+      "viewDetail": "看報名明細",
+      "receivedBy": "報給誰"
+    },
+    "receivedBy": "報給{name}",
+    "nobodyHere": "這份名單還沒有人"
+  },
+  "source": {
+    "aria": "依報名來源篩選",
+    "filter": {
+      "all": "全部",
+      "online": "線上",
+      "offline": "線下",
+      "guest": "邀請"
+    },
+    "tag": {
+      "offline": "線下",
+      "walkIn": "現場",
+      "guest": "邀請"
     }
+  },
+  "guests": {
+    "addTitle": "加入邀請名單",
+    "editTitle": "編輯邀請名單",
+    "namePlaceholder": "例如：老師的名字",
+    "studio": "教室",
+    "studioPlaceholder": "來自哪間教室",
+    "who": "這個人是誰",
+    "whoPlaceholder": "例如：表演老師",
+    "fee": "費用",
+    "noPayment": "受邀，不用付款",
+    "notFilled": "沒有填",
+    "entry": "入場",
+    "enteredAt": "{time} 入場",
+    "notEntered": "還沒入場",
+    "checkIn": "入場",
+    "undoCheckIn": "取消入場",
+    "remove": "從邀請名單移除",
+    "removeTitle": "移除 {name}？",
+    "removeDescription": "移除後就不在邀請名單裡了，要再加回來需要重新填寫。",
+    "loadFailed": "邀請名單載入失敗，請重新整理",
+    "saveFailed": "儲存失敗，請重試",
+    "removeFailed": "移除失敗，請重試",
+    "checkInFailed": "入場失敗，請重試",
+    "undoFailed": "取消入場失敗，請重試"
   }
 }

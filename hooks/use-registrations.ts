@@ -2,7 +2,7 @@
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
-import type { PaymentFilter, HiddenFilter, CheckInFilter, CouponFilter, PurchaseItemFilter } from "@/lib/registration-list-filters";
+import type { PaymentFilter, HiddenFilter, CheckInFilter, CouponFilter, PurchaseItemFilter, SourceFilter } from "@/lib/registration-list-filters";
 import type { Registration, RegistrationDetailData } from "@/types/registration";
 import {
   createWalkInRegistration,
@@ -20,6 +20,8 @@ export type RegistrationsParams = {
   checkInFilter: CheckInFilter;
   couponFilter: CouponFilter;
   purchaseItemFilter: PurchaseItemFilter;
+  /** 「邀請」不在這支 API，傳進來時當成不篩選 */
+  source: SourceFilter;
 };
 
 export type PurchaseItemOption = { id: number; name: string };
@@ -43,6 +45,9 @@ export function useRegistrations(eventId: string, params: RegistrationsParams) {
         hiddenFilter: params.hiddenFilter,
         checkInFilter: params.checkInFilter,
         couponFilter: params.couponFilter,
+        ...((params.source === "online" || params.source === "offline") && {
+          source: params.source,
+        }),
         ...(params.purchaseItemFilter !== "all" && {
           purchaseItemId: String(params.purchaseItemFilter),
         }),
@@ -59,23 +64,22 @@ export function useRegistrations(eventId: string, params: RegistrationsParams) {
   });
 }
 
-export function useRegistrationDetail(
-  eventId: string,
-  registrationId: number | null
-) {
+/** 用報名編號（#12）取明細；沒有這個編號時 data 是 null */
+export function useRegistrationDetail(eventId: string, number: number | null) {
   const t = useTranslations("events.errors");
   return useQuery({
-    queryKey: ["registration", eventId, registrationId],
+    queryKey: ["registration", eventId, number],
     queryFn: async () => {
       const res = await fetch(
-        `/api/events/${eventId}/registrations/${registrationId}`,
+        `/api/events/${eventId}/registrations/${number}?by=number`,
         { credentials: "include" }
       );
+      if (res.status === 404) return null;
       if (!res.ok) throw new Error(t("loadRegistrationDetail"));
       const data = await res.json();
       return data.registration as RegistrationDetailData;
     },
-    enabled: !!eventId && registrationId !== null,
+    enabled: !!eventId && number !== null,
     staleTime: 10_000,
   });
 }
@@ -103,14 +107,10 @@ export function useUpdateRegistration(eventId: string) {
       if (!res.ok) throw new Error(t("updateFailed"));
       return res.json();
     },
-    onSuccess: (
-      _data: unknown,
-      { registrationId }: { registrationId: number; patch: Record<string, unknown> }
-    ) => {
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["receivers", eventId] });
       queryClient.invalidateQueries({ queryKey: ["registrations", eventId] });
-      queryClient.invalidateQueries({
-        queryKey: ["registration", eventId, registrationId],
-      });
+      queryClient.invalidateQueries({ queryKey: ["registration", eventId] });
       // 編輯可能變更角色/人數/付款狀態，連動統計
       queryClient.invalidateQueries({ queryKey: ["eventStats", eventId] });
     },
@@ -126,6 +126,54 @@ export function useCreateWalkIn(eventId: string) {
       queryClient.invalidateQueries({ queryKey: ["registrations", eventId] });
       queryClient.invalidateQueries({ queryKey: ["eventStats", eventId] });
     },
+  });
+}
+
+export type CreateOfflineBody = {
+  name: string;
+  receivedBy: string;
+  purchaseItemId: number | null;
+  totalAmount: number;
+  paid: boolean;
+  role: string;
+};
+
+/** 線下報名 */
+export function useCreateOffline(eventId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: CreateOfflineBody) => {
+      const res = await fetch(`/api/events/${eventId}/registrations/offline`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify(body),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error((data as { error?: string }).error || "");
+      return data as { registration: { id: number; number: number; contactName: string } };
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["registrations", eventId] });
+      queryClient.invalidateQueries({ queryKey: ["eventStats", eventId] });
+      queryClient.invalidateQueries({ queryKey: ["receivers", eventId] });
+    },
+  });
+}
+
+/** 「報給誰」的選項：團隊以前填過的名字 */
+export function useReceivers(eventId: string, enabled: boolean) {
+  const t = useTranslations("events.errors");
+  return useQuery({
+    queryKey: ["receivers", eventId],
+    queryFn: async () => {
+      const res = await fetch(`/api/events/${eventId}/registrations/offline`, {
+        credentials: "include",
+      });
+      if (!res.ok) throw new Error(t("loadRegistrations"));
+      return ((await res.json()) as { receivers: string[] }).receivers;
+    },
+    enabled,
   });
 }
 
@@ -245,11 +293,9 @@ export function useRefundRegistration(eventId: string) {
       }
       return data;
     },
-    onSuccess: (_data, { registrationId }) => {
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["registrations", eventId] });
-      queryClient.invalidateQueries({
-        queryKey: ["registration", eventId, registrationId],
-      });
+      queryClient.invalidateQueries({ queryKey: ["registration", eventId] });
       queryClient.invalidateQueries({ queryKey: ["eventStats", eventId] });
     },
   });

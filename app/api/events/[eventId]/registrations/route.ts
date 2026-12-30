@@ -30,7 +30,8 @@ import {
 import { normalizeFlagLabel, findFlaggedShortfall } from "@/lib/attendee-flag";
 import { normalizeCouponCode, computeCouponDiscount } from "@/lib/coupon";
 import { parsePurchaseItemIdParam, registrationHasPurchaseItem } from "@/lib/registration-item-filter";
-import { registrationMatchesSearch } from "@/lib/registration-search";
+import { registrationMatchesSearch, registrationSearchOrder } from "@/lib/registration-search";
+import { registrationMatchesSource } from "@/lib/registration-source-filter";
 import { parseCheckInFilterParam, registrationMatchesCheckIn } from "@/lib/registration-checkin-filter";
 import { apiError, apiMessage } from "@/lib/api-error";
 import { asLocale } from "@/lib/locale";
@@ -128,6 +129,10 @@ export async function GET(request: Request, { params }: Params) {
     whereConditions.push(eq(eventRegistrations.hidden, true));
   }
 
+  // 報名來源（線上／線下）
+  const sourceCondition = registrationMatchesSource(searchParams.get("source"));
+  if (sourceCondition) whereConditions.push(sourceCondition);
+
   // Coupon filter
   if (couponFilter === "used") {
     whereConditions.push(isNotNull(eventRegistrations.couponCode));
@@ -155,6 +160,7 @@ export async function GET(request: Request, { params }: Params) {
   const registrations = await db
     .select({
       id: eventRegistrations.id,
+      number: eventRegistrations.number,
       registrationKey: eventRegistrations.registrationKey,
       eventId: eventRegistrations.eventId,
       purchaseItemId: eventRegistrations.purchaseItemId,
@@ -163,6 +169,7 @@ export async function GET(request: Request, { params }: Params) {
       contactEmail: eventRegistrations.contactEmail,
       paymentMethod: eventRegistrations.paymentMethod,
       source: eventRegistrations.source,
+      receivedBy: eventRegistrations.receivedBy,
       totalAmount: eventRegistrations.totalAmount,
       couponCode: eventRegistrations.couponCode,
       discountAmount: eventRegistrations.discountAmount,
@@ -175,7 +182,7 @@ export async function GET(request: Request, { params }: Params) {
     })
     .from(eventRegistrations)
     .where(and(...whereConditions))
-    .orderBy(desc(eventRegistrations.createdAt))
+    .orderBy(...registrationSearchOrder(search), desc(eventRegistrations.createdAt))
     .limit(pageSize)
     .offset((page - 1) * pageSize);
 

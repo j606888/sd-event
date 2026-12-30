@@ -61,7 +61,9 @@
     "draftNotice": "This event isn't published yet: only team members can preview the registration link. Click “Publish” to open registration to everyone.",
     "prevPage": "Previous",
     "nextPage": "Next",
-    "pageOf": "Page {page} of {total}"
+    "pageOf": "Page {page} of {total}",
+    "entryNotFound": "No one at this event has number {number}",
+    "backToEntries": "Back to list"
   },
   "tabs": {
     "registrations": "Registrations",
@@ -109,6 +111,7 @@
     "headcount": "Attendees",
     "notSure": "Not sure {count}",
     "refunded": "+{count} refunded",
+    "guests": "+{count, plural, one {# guest} other {# guests}}",
     "checkedIn": "Checked in",
     "notCheckedInRemaining": "{count} not checked in yet →",
     "toVerify": "{amount} to verify →",
@@ -119,7 +122,7 @@
   },
   "registrations": {
     "searchAria": "Search registrants",
-    "searchPlaceholder": "Search by name, phone, or email",
+    "searchPlaceholder": "Number, name, phone or email",
     "clearSearch": "Clear search",
     "matchedTotal": "{count, plural, one {# result} other {# results}}",
     "exportAria": "Export CSV",
@@ -166,6 +169,10 @@
     "emptyTitle": "No registrations yet",
     "emptyHint": "Share the registration form, or register people at the door as walk-ins.",
     "walkIn": "Walk-in",
+    "addOffline": "Offline sign-up",
+    "addGuest": "Guest list",
+    "noGuestsTitle": "No guests yet",
+    "noGuestsHint": "Add teachers and guests with “Guest list” above. They check in with one tap.",
     "confirmPaymentFailed": "Couldn't confirm payment. Please try again.",
     "paymentCellsAria": "Filter by payment",
     "paymentCells": {
@@ -178,11 +185,11 @@
   },
   "registrationRow": {
     "viewDetailAria": "View {name}'s registration details",
-    "walkIn": "Walk-in",
     "hidden": "Hidden",
     "partiallyCheckedIn": "{checked}/{total} checked in",
     "confirmPayment": "Confirm payment",
-    "checkedIn": "In"
+    "checkedIn": "In",
+    "receivedBy": "Via {name}"
   },
   "draftChecklist": {
     "missingTitle": "{count, plural, one {# more thing} other {# more things}} before you can publish",
@@ -233,7 +240,7 @@
     "ofTotal": "/ {total}",
     "notArrived": "{count} still to arrive",
     "searchAria": "Search for a guest",
-    "searchPlaceholder": "Name, email or phone",
+    "searchPlaceholder": "Number, name or phone",
     "clearSearch": "Clear search",
     "scan": "Scan QR",
     "walkIn": "Walk-in",
@@ -266,7 +273,49 @@
       "ticket": "Ticket",
       "payment": "Payment",
       "viewTransfer": "View transfer details",
-      "viewDetail": "View registration details"
+      "viewDetail": "View registration details",
+      "receivedBy": "Registered with"
+    },
+    "receivedBy": "Via {name}",
+    "nobodyHere": "No one on this list yet"
+  },
+  "source": {
+    "aria": "Filter by source",
+    "filter": {
+      "all": "All",
+      "online": "Online",
+      "offline": "Offline",
+      "guest": "Guests"
+    },
+    "tag": {
+      "offline": "Offline",
+      "walkIn": "Walk-in",
+      "guest": "Guest"
     }
+  },
+  "guests": {
+    "addTitle": "Add to guest list",
+    "editTitle": "Edit guest",
+    "namePlaceholder": "e.g. the teacher's name",
+    "studio": "Studio",
+    "studioPlaceholder": "Which studio they are from",
+    "who": "Who they are",
+    "whoPlaceholder": "e.g. performing teacher",
+    "fee": "Fee",
+    "noPayment": "Invited, no payment needed",
+    "notFilled": "Not filled in",
+    "entry": "Check-in",
+    "enteredAt": "In at {time}",
+    "notEntered": "Not checked in",
+    "checkIn": "Check in",
+    "undoCheckIn": "Undo check-in",
+    "remove": "Remove from guest list",
+    "removeTitle": "Remove {name}?",
+    "removeDescription": "They will no longer be on the guest list. To bring them back, add them again.",
+    "loadFailed": "Couldn't load the guest list. Please refresh.",
+    "saveFailed": "Couldn't save. Please try again.",
+    "removeFailed": "Couldn't remove. Please try again.",
+    "checkInFailed": "Check-in failed. Please try again.",
+    "undoFailed": "Couldn't undo check-in. Please try again."
   }
 }

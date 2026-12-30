@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Search, SlidersHorizontal, X, Download, UserPlus } from "lucide-react";
+import { Search, SlidersHorizontal, X, Download, Plus, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Drawer } from "@/components/ui/drawer";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -16,6 +16,7 @@ import {
   type HiddenFilter,
   type CouponFilter,
   type PurchaseItemFilter,
+  type SourceFilter,
 } from "@/lib/registration-list-filters";
 import type { PaymentCounts } from "@/lib/event-stats-summary";
 import { useReadOnly } from "@/hooks/use-session";
@@ -25,15 +26,29 @@ import {
 } from "@/hooks/use-registrations";
 import { cn } from "@/lib/utils";
 import { RegistrationRow } from "./RegistrationRow";
+import type { EventGuest } from "@/types/guest";
 import type { Registration } from "@/types/registration";
+import { GuestRow } from "./GuestRow";
+import { SourceFilterBar } from "./SourceFilterBar";
 
 type RegistrationsListProps = {
   eventId: string;
   registrations: Registration[];
   /** 管理員為 true；驗票人員為 false：不顯示金額與折扣碼，也不能確認收款 */
   canManage?: boolean;
-  selectedId: number | null;
-  onSelect: (registrationId: number) => void;
+  /** 目前開著明細的報名編號（#12） */
+  selectedNumber: number | null;
+  onSelect: (number: number) => void;
+  source: SourceFilter;
+  onSourceChange: (source: SourceFilter) => void;
+  sourceCounts: Record<SourceFilter, number> | null;
+  /** 這一頁要列出的邀請名單（已依搜尋與篩選過濾），排在報名後面 */
+  guests: EventGuest[];
+  selectedGuestNumber: number | null;
+  onSelectGuest: (number: number) => void;
+  /** 管理員才有 */
+  onAddOffline?: () => void;
+  onAddGuest?: () => void;
   searchQuery: string;
   onSearchChange: (query: string) => void;
   paymentFilter: PaymentFilter;
@@ -95,8 +110,16 @@ export function RegistrationsList({
   eventId,
   registrations,
   canManage = true,
-  selectedId,
+  selectedNumber,
   onSelect,
+  source,
+  onSourceChange,
+  sourceCounts,
+  guests,
+  selectedGuestNumber,
+  onSelectGuest,
+  onAddOffline,
+  onAddGuest,
   searchQuery,
   onSearchChange,
   paymentFilter,
@@ -198,8 +221,12 @@ export function RegistrationsList({
         ? t("filters.checkIn.notAll")
         : checkInOptions.find((o) => o.value === checkInFilter)?.label ?? null;
 
+  const onlyGuests = source === "guest";
+  const rows = onlyGuests ? [] : registrations;
+
   const hasQuery =
     searchQuery.trim().length > 0 ||
+    source !== "all" ||
     paymentFilter !== "all" ||
     checkInFilter !== "all" ||
     hiddenFilter !== "non_hidden" ||
@@ -208,6 +235,29 @@ export function RegistrationsList({
 
   return (
     <div className="space-y-3">
+      {onAddOffline && onAddGuest && (
+        <div className="grid grid-cols-2 gap-2">
+          {[
+            { label: t("addOffline"), onClick: onAddOffline },
+            { label: t("addGuest"), onClick: onAddGuest },
+          ].map((action) => (
+            <button
+              key={action.label}
+              type="button"
+              onClick={action.onClick}
+              disabled={readOnly}
+              title={readOnly ? tEvents("readOnly") : undefined}
+              className="flex h-12 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-card-border bg-white text-[15px] font-bold text-ink transition-colors hover:border-ink disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <Plus className="size-[18px]" />
+              <span>{action.label}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      <SourceFilterBar value={source} onChange={onSourceChange} counts={sourceCounts} />
+      {/* 邀請名單不用付款 */}
+      {!onlyGuests && (
       <div className="grid grid-cols-4 gap-2" role="group" aria-label={t("paymentCellsAria")}>
         {PAYMENT_CELLS.map((key) => {
           const active = paymentFilter === key;
@@ -233,6 +283,7 @@ export function RegistrationsList({
           );
         })}
       </div>
+      )}
 
       <div className="flex items-center gap-2">
         <label className="flex h-12 min-w-0 flex-1 items-center gap-3 rounded-xl border border-card-border bg-white pl-3.5 pr-1 focus-within:border-ink focus-within:ring-4 focus-within:ring-brand/25">
@@ -263,12 +314,12 @@ export function RegistrationsList({
           ) : (
             !isLoading && (
               <span className="hidden shrink-0 pr-2.5 text-xs text-muted-ink tabular-nums sm:inline">
-                {t("matchedTotal", { count: matchedTotal })}
+                {t("matchedTotal", { count: onlyGuests ? guests.length : matchedTotal + guests.length })}
               </span>
             )
           )}
         </label>
-        {onExportCsv && (
+        {onExportCsv && !onlyGuests && (
           <Button
             type="button"
             variant="outline"
@@ -281,6 +332,7 @@ export function RegistrationsList({
             <span>{tCommon("export")}</span>
           </Button>
         )}
+        {!onlyGuests && (
         <div className="relative shrink-0">
           <Button
             type="button"
@@ -297,6 +349,7 @@ export function RegistrationsList({
             </span>
           )}
         </div>
+        )}
       </div>
 
       {/* 從統計頁跳過來時看得出目前只列了哪些人 */}
@@ -409,14 +462,15 @@ export function RegistrationsList({
             <Skeleton key={i} className="h-[68px] rounded-2xl" />
           ))}
         </div>
-      ) : registrations.length === 0 ? (
+      ) : rows.length === 0 && guests.length === 0 ? (
         <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-gray-300 px-6 py-10 text-center">
           <p className="text-base font-bold text-ink">
-            {hasQuery ? t("noMatchTitle") : t("emptyTitle")}
+            {onlyGuests && !searchQuery.trim() ? t("noGuestsTitle") : hasQuery ? t("noMatchTitle") : t("emptyTitle")}
           </p>
           <p className="text-sm text-muted-ink">
-            {hasQuery ? t("noMatchHint") : t("emptyHint")}
+            {onlyGuests ? t("noGuestsHint") : hasQuery ? t("noMatchHint") : t("emptyHint")}
           </p>
+          {!onlyGuests && (
           <Button
             type="button"
             onClick={onWalkIn}
@@ -427,20 +481,29 @@ export function RegistrationsList({
             <UserPlus className="size-4" />
             <span>{t("walkIn")}</span>
           </Button>
+          )}
         </div>
       ) : (
         // @container：桌機開著右側明細時名單會變窄，列的排版要跟著名單寬度而不是視窗寬度
         <div className="@container space-y-1.5">
-          {registrations.map((reg) => (
+          {rows.map((reg) => (
             <RegistrationRow
               key={reg.id}
               registration={reg}
               canManage={canManage}
-              selected={reg.id === selectedId}
+              selected={reg.number === selectedNumber}
               busy={busyId === reg.id}
               disabled={readOnly}
-              onSelect={() => onSelect(reg.id)}
+              onSelect={() => onSelect(reg.number)}
               onConfirmPayment={() => void confirmPayment(reg)}
+            />
+          ))}
+          {guests.map((guest) => (
+            <GuestRow
+              key={`g${guest.id}`}
+              guest={guest}
+              selected={guest.number === selectedGuestNumber}
+              onSelect={() => onSelectGuest(guest.number)}
             />
           ))}
         </div>

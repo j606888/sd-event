@@ -6,6 +6,7 @@ import type {
   PaymentAmountTotals,
   PaymentCounts,
   RoleCounts,
+  SourceStats,
 } from "@/lib/event-stats-summary";
 
 export type EventStatsData = {
@@ -14,6 +15,8 @@ export type EventStatsData = {
   checkedInRoleCounts: RoleCounts;
   totalAttendees: number;
   checkedInCount: number;
+  /** 線上／線下（含現場）分開算 */
+  bySource: { online: SourceStats; offline: SourceStats };
   /** 已退款的筆數；這些報名不算進上面的人數與入場 */
   refundedCount?: number;
   /** 以下金額相關欄位只有管理員拿得到；驗票人員的回應裡沒有 */

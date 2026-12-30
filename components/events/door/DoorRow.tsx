@@ -6,6 +6,7 @@ import { formatClockTime } from "@/lib/format-event-date";
 import { cn } from "@/lib/utils";
 import { PaymentStatusBadge } from "@/components/events/registration/PaymentStatusBadge";
 import { RoleBadge } from "@/components/events/registration/RoleBadge";
+import { SourceTag } from "@/components/events/registration/SourceTag";
 import type { Registration } from "@/types/registration";
 
 type DoorRowProps = {
@@ -14,10 +15,11 @@ type DoorRowProps = {
   showContact: boolean;
   disabled: boolean;
   onCheckIn: () => void;
+  onViewDetail: () => void;
 };
 
 /** 驗票名單的一列：看得到是誰、買什麼、付款了沒，右邊只有一顆入場鈕。 */
-export function DoorRow({ registration: reg, showContact, disabled, onCheckIn }: DoorRowProps) {
+export function DoorRow({ registration: reg, showContact, disabled, onCheckIn, onViewDetail }: DoorRowProps) {
   const t = useTranslations("events.door");
   const remaining = reg.attendees.filter((a) => !a.checkedIn).length;
   const refunded = reg.paymentStatus === "refunded";
@@ -33,14 +35,23 @@ export function DoorRow({ registration: reg, showContact, disabled, onCheckIn }:
     reg.attendees.length === 1 && reg.attendees[0].name.trim() === reg.contactName.trim();
 
   return (
-    <li className="flex items-center gap-3 rounded-2xl border border-card-border bg-white py-2.5 pl-4 pr-3">
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+    <li className="flex items-center gap-3 rounded-2xl border border-card-border bg-white pr-3">
+      <button
+        type="button"
+        onClick={onViewDetail}
+        className="flex min-w-0 flex-1 cursor-pointer items-start gap-3 rounded-2xl py-2.5 pl-4 text-left"
+      >
+        <span className="w-9 shrink-0 font-display text-[15px] leading-6 font-bold text-muted-ink tabular-nums">
+          {`#${reg.number}`}
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col items-start gap-1">
+        <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
           <span className="min-w-0 text-[17px] font-bold break-words text-ink">{reg.contactName}</span>
           {sameAsContact && <RoleBadge role={reg.attendees[0].role} compact />}
-        </div>
+          <SourceTag source={reg.source} />
+        </span>
         {!sameAsContact && (
-          <div className="flex flex-wrap gap-x-2.5 gap-y-1 text-sm text-ink">
+          <span className="flex flex-wrap gap-x-2.5 gap-y-1 text-sm text-ink">
             {reg.attendees.map((a) => (
               <span key={a.id} className="inline-flex items-center gap-1.5">
                 <RoleBadge role={a.role} compact />
@@ -49,14 +60,21 @@ export function DoorRow({ registration: reg, showContact, disabled, onCheckIn }:
                 </span>
               </span>
             ))}
-          </div>
+          </span>
         )}
         {showContact && contact && (
-          <div className="text-[13px] break-all text-muted-ink">{contact}</div>
+          <span className="text-[13px] break-all text-muted-ink">{contact}</span>
         )}
-        <div className="text-[13px] text-muted-ink">{reg.itemSummary}</div>
+        {(reg.receivedBy || reg.itemSummary) && (
+          <span className="text-[13px] text-muted-ink">
+            {[reg.receivedBy ? t("receivedBy", { name: reg.receivedBy }) : null, reg.itemSummary]
+              .filter(Boolean)
+              .join(" ・ ")}
+          </span>
+        )}
         <PaymentStatusBadge status={reg.paymentStatus} />
-      </div>
+        </span>
+      </button>
 
       {reg.attendees.length === 0 ? null : refunded ? (
         <span className="shrink-0 text-[13px] text-muted-ink">{t("refundedNoEntry")}</span>

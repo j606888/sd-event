@@ -14,7 +14,8 @@ import { getTeamRole, requireAuth, requireTeamMember } from "@/lib/api-auth";
 import { apiError } from "@/lib/api-error";
 import { isTeamAdmin } from "@/lib/team-roles";
 import { eq, ne, inArray, and, asc, count, sql } from "drizzle-orm";
-import type { RoleCounts } from "@/lib/event-stats-summary";
+import type { RoleCounts, SourceStats } from "@/lib/event-stats-summary";
+import { OFFLINE_SOURCES } from "@/lib/registration-list-filters";
 import { priceUnitsFor } from "@/lib/seat-count";
 import {
   createHistoricalPriceResolver,
@@ -27,6 +28,17 @@ const emptyRoleCounts = (): RoleCounts => ({ Leader: 0, Follower: 0, "Not sure":
 function addToRole(counts: RoleCounts, role: string, n: number) {
   if (role in counts) counts[role as keyof RoleCounts] += n;
 }
+
+const emptySourceStats = (): SourceStats => ({
+  registrations: 0,
+  attendees: 0,
+  checkedIn: 0,
+  payments: { confirmed: 0, reported: 0, pending: 0 },
+});
+
+/** 付款狀態歸到三類：pending／rejected／不認得的都算「未付款」 */
+const paymentBucket = (status: string) =>
+  status === "confirmed" || status === "reported" ? status : "pending";
 
 type Params = { params: Promise<{ eventId: string }> };
 
@@ -86,6 +98,8 @@ export async function GET(_request: Request, { params }: Params) {
       createdAt: eventRegistrations.createdAt,
       totalAmount: eventRegistrations.totalAmount,
       discountAmount: eventRegistrations.discountAmount,
+      source: eventRegistrations.source,
+      paymentStatus: eventRegistrations.paymentStatus,
     })
     .from(eventRegistrations)
     .where(
@@ -97,6 +111,20 @@ export async function GET(_request: Request, { params }: Params) {
     );
   const registrationIds = regs.map((r) => r.id);
 
+  // 線上／線下各有幾筆、幾人、進來幾個：名單上方的來源切換要用，驗票人員也看得到
+  const bySource = { online: emptySourceStats(), offline: emptySourceStats() };
+  const sourceOf = (source: string) => (OFFLINE_SOURCES.includes(source) ? "offline" : "online");
+  const sourceByRegistrationId = new Map(regs.map((r) => [r.id, sourceOf(r.source)] as const));
+  for (const reg of regs) {
+    const stats = bySource[sourceOf(reg.source)];
+    stats.registrations += 1;
+    if (canSeeMoney && stats.payments) stats.payments[paymentBucket(reg.paymentStatus)] += 1;
+  }
+  if (!canSeeMoney) {
+    delete bySource.online.payments;
+    delete bySource.offline.payments;
+  }
+
   if (registrationIds.length === 0) {
     const empty = {
       roleCounts: emptyRoleCounts(),
@@ -104,6 +132,7 @@ export async function GET(_request: Request, { params }: Params) {
       totalAttendees: 0,
       checkedInCount: 0,
       refundedCount,
+      bySource,
     };
     if (!canSeeMoney) return NextResponse.json(empty);
     return NextResponse.json({
@@ -144,8 +173,24 @@ export async function GET(_request: Request, { params }: Params) {
     addToRole(checkedInRoleCounts, row.role, Number(row.checkedInCount));
   }
 
+  const checkInRows = await db
+    .select({
+      registrationId: eventAttendees.registrationId,
+      total: count(),
+      checkedIn: sql<number>`cast(count(case when ${eventAttendees.checkedIn} then 1 end) as int)`,
+    })
+    .from(eventAttendees)
+    .where(inArray(eventAttendees.registrationId, registrationIds))
+    .groupBy(eventAttendees.registrationId);
+  for (const row of checkInRows) {
+    const stats = bySource[sourceByRegistrationId.get(row.registrationId) ?? "online"];
+    stats.attendees += Number(row.total);
+    stats.checkedIn += Number(row.checkedIn);
+  }
+
   if (!canSeeMoney) {
     return NextResponse.json({
+      bySource,
       roleCounts,
       checkedInRoleCounts,
       totalAttendees,
@@ -341,6 +386,7 @@ export async function GET(_request: Request, { params }: Params) {
   );
 
   return NextResponse.json({
+    bySource,
     roleCounts,
     checkedInRoleCounts,
     totalAttendees,

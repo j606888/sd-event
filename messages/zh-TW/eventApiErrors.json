@@ -99,7 +99,8 @@
   },
   "export": {
     "header": {
-      "registrationKey": "報名編號",
+      "number": "編號",
+      "registrationKey": "報名代碼",
       "contact": "聯絡人",
       "phone": "電話",
       "email": "Email",
@@ -113,6 +114,7 @@
       "paymentStatus": "付款狀態",
       "checkIn": "入場狀態",
       "source": "來源",
+      "receivedBy": "報給誰",
       "createdAt": "報名時間"
     },
     "role": {
@@ -127,7 +129,8 @@
     },
     "source": {
       "online": "線上",
-      "walkIn": "現場"
+      "walkIn": "現場",
+      "offline": "線下"
     },
     "cash": "現金",
     "checkedIn": "已入場",
@@ -144,5 +147,13 @@
     "missingCount": "請填寫「選 {count} 項」的價格",
     "invalidAmount": "「選 {count} 項」的價格需為 0 以上的整數",
     "invalidGift": "「選 {count} 項」的附贈票券無效，請重新選擇"
+  },
+  "offline": {
+    "nameRequired": "請填寫名字",
+    "invalidAmount": "金額要是 0 以上的整數"
+  },
+  "guests": {
+    "nameRequired": "請填寫名字",
+    "notFound": "邀請名單裡找不到這個人"
   }
 }

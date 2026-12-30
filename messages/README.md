@@ -68,6 +68,9 @@ React 更新時會當機或顯示舊字（見 `instrumentation-client.ts`）。�
 | 價格時段（早鳥／一般／現場） | price tier (Early bird / Regular / Door) |
 | 名額 | spots |
 | 現場報名 | walk-in (registration) |
+| 線下報名 | offline sign-up |
+| 報給誰 | registered with |
+| 邀請名單／受邀的人 | guest list / guest |
 | 現金 | cash |
 | 匯款、轉帳 | bank transfer |
 | 付款方式 | payment method |
