@@ -11,115 +11,77 @@ import {
   taipeiDateInput,
   taipeiTimeInput,
 } from "@/lib/format-event-date";
-import type {
-  PurchaseItemDraft,
-  PriceTierDraft,
-  ItemTierPriceDraft,
-  PurchaseItemGroupDraft,
-} from "@/hooks/use-event-form";
+import type { Location } from "@/hooks/use-event-form";
+import {
+  groupKeyOf,
+  groupRefOf,
+  itemGroupKey,
+  priceAt,
+  tierRefOf,
+  type ItemTierPriceDraft,
+  type PurchaseItemDraft,
+  type TicketDrafts,
+} from "@/lib/ticket-draft";
 
-type PurchaseItemDrawerProps = {
-  mode: "create" | "edit";
-  eventId?: number;
-  currentItems: PurchaseItemDraft[];
-  priceTiers: PriceTierDraft[];
-  groups: PurchaseItemGroupDraft[];
-  /** 活動的參加者勾選項目名稱（如「參加伸展台比賽」）；空 = 未設定，不顯示「至少勾選幾位」 */
-  attendeeFlagLabel?: string;
+type TicketItemDrawerProps = {
+  drafts: TicketDrafts;
+  /** 正在改哪一張票 */
+  index: number;
   /** 團隊場地清單（票券可選自己的場地） */
-  locations?: { id: number; name: string }[];
+  locations: Location[];
   /** 活動本身的場地（票券沒選場地時沿用） */
-  eventLocationId?: number | null;
-  /** 新增模式的預設所屬區塊 key（`id-<id>` / `draft-<index>`；由區塊卡的「＋新增票券」帶入） */
-  defaultGroupKey?: string;
-  /** 有值＝編輯既有項目（帶入原值）；無值＝新增 */
-  editingItem?: { item: PurchaseItemDraft; index: number };
-  onSuccess: (item: PurchaseItemDraft) => void;
-  onUpdated?: (index: number, item: PurchaseItemDraft) => void;
+  eventLocationId: number | null;
+  onDone: (patch: Partial<PurchaseItemDraft>) => void;
+  onDelete: () => void;
   onCancel: () => void;
 };
 
-export function PurchaseItemDrawer({
-  mode,
-  eventId,
-  currentItems,
-  priceTiers,
-  groups,
-  attendeeFlagLabel,
-  locations = [],
-  eventLocationId = null,
-  defaultGroupKey,
-  editingItem,
-  onSuccess,
-  onUpdated,
+/** 一張票的所有設定。按「完成」只是帶回編輯畫面，整頁按「儲存」才生效。 */
+export function TicketItemDrawer({
+  drafts,
+  index: itemIndex,
+  locations,
+  eventLocationId,
+  onDone,
+  onDelete,
   onCancel,
-}: PurchaseItemDrawerProps) {
-  const isEditing = editingItem != null;
+}: TicketItemDrawerProps) {
+  const { priceTiers, groups, purchaseItems } = drafts;
+  const item = purchaseItems[itemIndex];
+  const sold = (item.soldCount ?? 0) > 0;
   const t = useTranslations("tickets");
   const tCommon = useTranslations("common");
 
-  const tierKeyForPrice = (price: {
-    tierId?: number;
-    tierDraftIndex?: number;
-  }): string | null => {
-    if (price.tierId != null) return `id-${price.tierId}`;
-    if (price.tierDraftIndex != null) return `draft-${price.tierDraftIndex}`;
-    return null;
-  };
-
-  const [name, setName] = useState(editingItem?.item.name ?? "");
-  const [amount, setAmount] = useState(
-    editingItem != null ? String(editingItem.item.amount) : ""
+  const [name, setName] = useState(item.name);
+  const [amount, setAmount] = useState(item.amount != null ? String(item.amount) : "");
+  // 各時段的價格，以及不販售的時段（如「1+1 早鳥優惠票」只在早鳥段開賣），key = 第幾段
+  const [tierAmounts, setTierAmounts] = useState<Record<string, string>>(() =>
+    Object.fromEntries(
+      priceTiers.flatMap((_, i) => {
+        const price = priceAt(item.prices, priceTiers, i);
+        return price && price.available !== false ? [[i, String(price.amount)]] : [];
+      })
+    )
   );
-  // 各時段價格（key 為 tier 的 id 或 draft index 的字串）
-  const [tierAmounts, setTierAmounts] = useState<Record<string, string>>(() => {
-    const init: Record<string, string> = {};
-    for (const p of editingItem?.item.prices ?? []) {
-      const k = tierKeyForPrice(p);
-      if (k && p.available !== false) init[k] = String(p.amount);
-    }
-    return init;
-  });
-  // 不販售的時段（key 同上）：如「1+1 早鳥優惠票」只在早鳥段開賣，之後報名頁顯示已截止
-  const [offSaleTiers, setOffSaleTiers] = useState<Record<string, boolean>>(() => {
-    const init: Record<string, boolean> = {};
-    for (const p of editingItem?.item.prices ?? []) {
-      const k = tierKeyForPrice(p);
-      if (k && p.available === false) init[k] = true;
-    }
-    return init;
-  });
-  // 所屬區塊（key 為 group 的 id 或 draft index 的字串；空 = 未選）
-  const [groupKey, setGroupKey] = useState(() => {
-    const it = editingItem?.item;
-    if (!it) return defaultGroupKey ?? "";
-    if (it.groupId != null) return `id-${it.groupId}`;
-    if (it.groupDraftIndex != null) return `draft-${it.groupDraftIndex}`;
-    return "";
-  });
+  const [offSaleTiers, setOffSaleTiers] = useState<Record<string, boolean>>(() =>
+    Object.fromEntries(priceTiers.map((_, i) => [i, priceAt(item.prices, priceTiers, i)?.available === false]))
+  );
+  // 所屬區塊（groupKeyOf；空 = 未選）
+  const [groupKey, setGroupKey] = useState(itemGroupKey(item) ?? "");
   // 每張票人數：1 = 一般票；>1 = 套票（如雙人票，整組價、報名須剛好填這麼多位參加者）
-  const [seatCount, setSeatCount] = useState(
-    String(editingItem?.item.seatCount ?? 1)
-  );
-  const [description, setDescription] = useState(
-    editingItem?.item.description ?? ""
-  );
+  const [seatCount, setSeatCount] = useState(String(item.seatCount ?? 1));
+  const [description, setDescription] = useState(item.description ?? "");
   // 至少幾位參加者要勾選活動的勾選項目（如 1+1 套票其中一人須參加伸展台比賽）；0 = 不要求
-  const [minFlagged, setMinFlagged] = useState(
-    String(editingItem?.item.minFlagged ?? 0)
-  );
+  const [minFlagged, setMinFlagged] = useState(String(item.minFlagged ?? 0));
+  const [hidden, setHidden] = useState(item.hidden === true);
   // 上課時間與場地（選填）：沒填沿用活動的時間／場地
-  const [sessionDate, setSessionDate] = useState(taipeiDateInput(editingItem?.item.startAt));
-  const [sessionStart, setSessionStart] = useState(taipeiTimeInput(editingItem?.item.startAt));
-  const [sessionEnd, setSessionEnd] = useState(taipeiTimeInput(editingItem?.item.endAt));
-  const [sessionLocation, setSessionLocation] = useState(
-    editingItem?.item.locationId != null ? String(editingItem.item.locationId) : ""
-  );
-  // 「沿用上一張票」：編輯時取前一張，新增時取最後一張，且要有設時間或場地
-  const previousScheduled = (() => {
-    const before = editingItem ? currentItems.slice(0, editingItem.index) : currentItems;
-    return [...before].reverse().find((i) => i.startAt != null || i.locationId != null) ?? null;
-  })();
+  const [sessionDate, setSessionDate] = useState(taipeiDateInput(item.startAt));
+  const [sessionStart, setSessionStart] = useState(taipeiTimeInput(item.startAt));
+  const [sessionEnd, setSessionEnd] = useState(taipeiTimeInput(item.endAt));
+  const [sessionLocation, setSessionLocation] = useState(item.locationId != null ? String(item.locationId) : "");
+  // 「沿用上一張票」：前面最近一張有設時間或場地的
+  const previousScheduled =
+    purchaseItems.slice(0, itemIndex).findLast((i) => i.startAt != null || i.locationId != null) ?? null;
   const copyPreviousSchedule = () => {
     if (!previousScheduled) return;
     setSessionDate(taipeiDateInput(previousScheduled.startAt));
@@ -128,28 +90,16 @@ export function PurchaseItemDrawer({
     setSessionLocation(previousScheduled.locationId != null ? String(previousScheduled.locationId) : "");
   };
   const eventLocationName = locations.find((l) => l.id === eventLocationId)?.name ?? null;
-  const flagLabel = attendeeFlagLabel?.trim() ?? "";
+  const flagLabel = drafts.attendeeFlagLabel.trim();
   // 活動未設勾選項目時隱藏此欄；但既有設定 > 0 仍顯示，讓主辦可以清掉
-  const showMinFlagged = flagLabel !== "" || (editingItem?.item.minFlagged ?? 0) > 0;
-  // 已售出的票不可改人數（後端也會擋），避免既有報名的收費與統計對不起來
-  const seatCountLocked = (editingItem?.item.soldCount ?? 0) > 0;
+  const showMinFlagged = flagLabel !== "" || (item.minFlagged ?? 0) > 0;
   const [error, setError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
 
   const useGroups = groups.length > 0;
-  const groupKeyOf = (group: PurchaseItemGroupDraft, index: number) =>
-    group.id != null ? `id-${group.id}` : `draft-${index}`;
-  /** 解析所選群組 key → { groupId } 或 { groupDraftIndex } */
-  const resolveGroup = (): { groupId?: number | null; groupDraftIndex?: number } => {
-    if (!useGroups || !groupKey) return { groupId: null };
-    if (groupKey.startsWith("id-")) return { groupId: Number(groupKey.slice(3)) };
-    if (groupKey.startsWith("draft-"))
-      return { groupDraftIndex: Number(groupKey.slice(6)) };
-    return { groupId: null };
-  };
-
-  const tierKey = (tier: PriceTierDraft, index: number) =>
-    tier.id != null ? `id-${tier.id}` : `draft-${index}`;
+  const selectedGroup = groups.find((g, i) => groupKeyOf(g, i) === groupKey);
+  // 依組合價計價的區塊，價格在區塊的價目表，票本身不用填
+  const byCombo = selectedGroup?.selectionMode === "multiple" && selectedGroup.comboPricing === true;
+  const tierKey = (_: unknown, index: number) => String(index);
 
   /**
    * 有設票價時段時，價格一律由「每段各填一次」決定，不再另外問一次「預設金額」。
@@ -194,7 +144,7 @@ export function PurchaseItemDrawer({
     const prices: ItemTierPriceDraft[] = [];
     priceTiers.forEach((tier, index) => {
       const key = tierKey(tier, index);
-      const ref = tier.id != null ? { tierId: tier.id } : { tierDraftIndex: index };
+      const ref = tierRefOf(priceTiers, index);
       if (!isOnSale(key)) {
         prices.push({ ...ref, amount: 0, available: false });
         return;
@@ -229,7 +179,7 @@ export function PurchaseItemDrawer({
   const hasAnyTierFilled =
     useTiers && onSaleTierKeys.some((key) => parseTierAmount(tierAmounts[key]) != null);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     const trimmedName = name.trim();
@@ -243,22 +193,23 @@ export function PurchaseItemDrawer({
     }
 
     // 有時段：有販售的每段都要有價，amount 取最後一個販售時段的價格
-    // 沒有時段：維持單一金額欄位
-    let amountNum: number;
+    // 沒有時段：維持單一金額欄位。停售或依組合價的票可以不填
+    const priceOptional = hidden || byCombo;
+    let amountNum: number | null;
     if (useTiers) {
-      if (baseTierKey == null) {
+      if (baseTierKey == null && !priceOptional) {
         setError(t("drawer.noTierOnSale"));
         return;
       }
       const unpriced = firstUnpricedTier();
-      if (unpriced) {
+      if (unpriced && !priceOptional) {
         setError(t("drawer.tierPriceRequired", { tier: unpriced }));
         return;
       }
-      amountNum = parseTierAmount(tierAmounts[baseTierKey])!;
+      amountNum = (baseTierKey != null ? parseTierAmount(tierAmounts[baseTierKey]) : null) ?? item.amount;
     } else {
-      amountNum = Math.floor(Number(amount));
-      if (!Number.isInteger(amountNum) || amountNum < 0) {
+      amountNum = parseTierAmount(amount);
+      if (amountNum == null && !priceOptional) {
         setError(t("drawer.invalidAmount"));
         return;
       }
@@ -292,147 +243,20 @@ export function PurchaseItemDrawer({
         return;
       }
     }
-    const locationId = sessionLocation ? Number(sessionLocation) : null;
-    const schedule = { startAt, endAt, locationId };
-    const prices = buildPrices();
-    const group = resolveGroup();
-
-    // ===== 編輯既有項目 =====
-    if (isEditing && editingItem) {
-      const idx = editingItem.index;
-      const existing = editingItem.item;
-      const nextDraft: PurchaseItemDraft = {
-        id: existing.id,
-        name: trimmedName,
-        amount: amountNum,
-        hidden: existing.hidden ?? false,
-        soldCount: existing.soldCount,
-        groupId: group.groupId ?? null,
-        groupDraftIndex: group.groupDraftIndex,
-        seatCount: seatCountNum,
-        minFlagged: minFlaggedNum,
-        description: trimmedDescription,
-        ...schedule,
-        prices,
-      };
-      // 已儲存項目（edit-event 模式）：先打 PATCH 再回傳
-      if (existing.id != null && eventId != null) {
-        setSubmitting(true);
-        try {
-          const apiPrices = prices
-            .filter((p) => p.tierId != null)
-            .map((p) => ({ tierId: p.tierId, amount: p.amount, available: p.available }));
-          const res = await fetch(
-            `/api/events/${eventId}/purchase-items/${existing.id}`,
-            {
-              method: "PATCH",
-              headers: { "Content-Type": "application/json" },
-              credentials: "include",
-              body: JSON.stringify({
-                name: trimmedName,
-                amount: amountNum,
-                groupId: group.groupId ?? null,
-                seatCount: seatCountNum,
-                minFlagged: minFlaggedNum,
-                description: trimmedDescription,
-                ...schedule,
-                prices: apiPrices,
-              }),
-            }
-          );
-          const data = await res.json().catch(() => ({}));
-          if (!res.ok) {
-            setError(data.error || t("drawer.updateFailed"));
-            setSubmitting(false);
-            return;
-          }
-          onUpdated?.(idx, nextDraft);
-        } catch {
-          setError(t("drawer.updateFailed"));
-        }
-        setSubmitting(false);
-        return;
-      }
-      // 草稿項目（create 模式）：本地取代
-      onUpdated?.(idx, nextDraft);
-      return;
-    }
-
-    if (mode === "edit" && eventId != null) {
-      setSubmitting(true);
-      try {
-        // edit 模式 tier 已有 id，prices 內為 { tierId, amount }
-        const apiPrices = prices
-          .filter((p) => p.tierId != null)
-          .map((p) => ({ tierId: p.tierId, amount: p.amount, available: p.available }));
-        const res = await fetch(`/api/events/${eventId}/purchase-items`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          credentials: "include",
-          body: JSON.stringify({
-            name: trimmedName,
-            amount: amountNum,
-            sortOrder: currentItems.length,
-            groupId: group.groupId ?? null,
-            seatCount: seatCountNum,
-            minFlagged: minFlaggedNum,
-            description: trimmedDescription,
-            ...schedule,
-            prices: apiPrices,
-          }),
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          setError(data.error || t("drawer.createFailed"));
-          setSubmitting(false);
-          return;
-        }
-        onSuccess({
-          id: data.purchaseItem?.id,
-          name: trimmedName,
-          amount: amountNum,
-          hidden: false,
-          groupId: group.groupId ?? null,
-          seatCount: seatCountNum,
-          minFlagged: minFlaggedNum,
-          description: trimmedDescription,
-          ...schedule,
-          prices,
-        });
-        setName("");
-        setAmount("");
-        setTierAmounts({});
-        setOffSaleTiers({});
-        setGroupKey("");
-        setSeatCount("1");
-        setDescription("");
-        onCancel();
-      } catch {
-        setError(t("drawer.createFailed"));
-      }
-      setSubmitting(false);
-    } else {
-      onSuccess({
-        name: trimmedName,
-        amount: amountNum,
-        hidden: false,
-        groupId: group.groupId ?? null,
-        groupDraftIndex: group.groupDraftIndex,
-        seatCount: seatCountNum,
-        minFlagged: minFlaggedNum,
-        description: trimmedDescription,
-        ...schedule,
-        prices,
-      });
-      setName("");
-      setAmount("");
-      setTierAmounts({});
-      setOffSaleTiers({});
-      setGroupKey("");
-      setSeatCount("1");
-      setDescription("");
-      onCancel();
-    }
+    onDone({
+      name: trimmedName,
+      amount: amountNum,
+      hidden,
+      groupDraftIndex: undefined,
+      ...groupRefOf(groupKey),
+      seatCount: seatCountNum,
+      minFlagged: minFlaggedNum,
+      description: trimmedDescription,
+      startAt,
+      endAt,
+      locationId: sessionLocation ? Number(sessionLocation) : null,
+      prices: buildPrices(),
+    });
   };
 
   return (
@@ -458,7 +282,7 @@ export function PurchaseItemDrawer({
           >
             <option value="">{t("drawer.groupPlaceholder")}</option>
             {groups.map((group, index) => (
-              <option key={group.id ?? `draft-${index}`} value={groupKeyOf(group, index)}>
+              <option key={groupKeyOf(group, index)} value={groupKeyOf(group, index)}>
                 {group.title || t("untitledGroup")}
               </option>
             ))}
@@ -473,12 +297,12 @@ export function PurchaseItemDrawer({
           min={1}
           max={10}
           value={seatCount}
-          disabled={seatCountLocked}
+          disabled={sold}
           onChange={(e) => setSeatCount(e.target.value)}
           className="w-24"
         />
         <p className="text-xs text-gray-500">
-          {seatCountLocked
+          {sold
             ? t("drawer.seatCountLocked")
             : isBundle
               ? t("drawer.seatCountBundle", { count: seatCountNum })
@@ -610,7 +434,9 @@ export function PurchaseItemDrawer({
           </p>
         </div>
       )}
-      {useTiers ? (
+      {byCombo ? (
+        <p className="rounded-lg bg-paper px-3 py-2.5 text-sm text-muted-ink">{t("groups.combo.itemPriceIgnored")}</p>
+      ) : useTiers ? (
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between gap-2">
             <Label>
@@ -695,24 +521,37 @@ export function PurchaseItemDrawer({
           />
         </div>
       )}
-      <div className="flex justify-end gap-2 pt-2">
-        <Button type="button" variant="outline" onClick={onCancel}>
+      <label className="flex min-h-11 cursor-pointer items-start gap-3 border-t border-hairline pt-4 text-sm text-ink">
+        <input
+          type="checkbox"
+          checked={hidden}
+          onChange={(e) => setHidden(e.target.checked)}
+          className="mt-0.5 size-5 shrink-0 rounded border-gray-300 accent-brand"
+        />
+        <span>
+          <span className="block font-medium">{t("drawer.hide")}</span>
+          <span className="block text-[13px] text-muted-ink">{t("drawer.hideHint")}</span>
+        </span>
+      </label>
+      <div className="flex items-center gap-2 pt-1">
+        <button
+          type="button"
+          onClick={onDelete}
+          disabled={sold}
+          title={sold ? t("item.deleteBlocked") : undefined}
+          className="h-11 cursor-pointer rounded-lg px-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:text-muted-ink disabled:hover:bg-transparent"
+        >
+          {sold ? t("item.deleteBlocked") : t("drawer.delete")}
+        </button>
+        <span className="flex-1" />
+        <Button type="button" variant="outline" onClick={onCancel} className="h-11 px-5">
           {tCommon("cancel")}
         </Button>
-        <Button
-          type="submit"
-          className="bg-primary text-ink hover:bg-brand-hover"
-          disabled={submitting}
-        >
-          {isEditing
-            ? submitting
-              ? tCommon("saving")
-              : tCommon("save")
-            : submitting
-              ? tCommon("adding")
-              : tCommon("add")}
+        <Button type="submit" className="h-11 px-6 font-bold">
+          {t("drawer.done")}
         </Button>
       </div>
+      <p className="-mt-2 text-right text-[13px] text-muted-ink">{t("drawer.doneHint")}</p>
     </form>
   );
 }

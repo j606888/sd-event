@@ -270,6 +270,7 @@ export async function GET(request: Request, { params }: Params) {
       attendeeCount: attendees.length,
       checkedInCount: attendees.filter((a) => a.checkedIn).length,
       itemSummary: labels.join(itemSeparator),
+      itemLabels: labels,
     };
   });
 

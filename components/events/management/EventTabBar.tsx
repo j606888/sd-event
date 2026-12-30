@@ -1,12 +1,7 @@
 "use client";
 
-import {
-  List,
-  ChartColumn,
-  TicketCheck,
-  SlidersHorizontal,
-  type LucideIcon,
-} from "lucide-react";
+import { Fragment } from "react";
+import { ChartColumn, Info, List, Ticket, TicketCheck, type LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { EVENT_TABS, SETTINGS_TAB_IDS, type EventTabId } from "@/hooks/use-tab-param";
 import { cn } from "@/lib/utils";
@@ -19,154 +14,87 @@ type EventTabBarProps = {
   tabIds?: readonly EventTabId[];
 };
 
-const DAILY_ICONS: Partial<Record<EventTabId, LucideIcon>> = {
+const ICONS: Record<EventTabId, LucideIcon> = {
   registrations: List,
   door: TicketCheck,
   stats: ChartColumn,
+  tickets: Ticket,
+  basic: Info,
 };
 
-const isSettingsTab = (id: EventTabId) => (SETTINGS_TAB_IDS as readonly string[]).includes(id);
-
 /**
- * 活動管理頁分頁導覽：
- * - sm 以上：上方水平分頁，日常分頁靠左、設定分頁靠右自成一組
- * - 手機：固定底部導覽列（報名狀況／驗票入場／統計／活動設定），設定內再用小分頁切換
+ * 活動管理頁分頁導覽：每一頁都一樣大、一樣顯眼。
+ * - sm 以上：上方水平分頁，全部靠左，每天在用的與活動本身的設定之間只有一條細線
+ * - 手機：固定底部導覽列，五頁都直接點得到
  */
-export function EventTabBar({
-  activeTab,
-  onSelect,
-  registrationCount,
-  tabIds,
-}: EventTabBarProps) {
+export function EventTabBar({ activeTab, onSelect, registrationCount, tabIds }: EventTabBarProps) {
   const t = useTranslations("events");
   const tabs = EVENT_TABS.filter((tab) => !tabIds || tabIds.includes(tab.id));
-  const dailyTabs = tabs.filter((tab) => !isSettingsTab(tab.id));
-  const settingsTabs = tabs.filter((tab) => isSettingsTab(tab.id));
-  const inSettings = isSettingsTab(activeTab);
-
-  const desktopTab = (tab: (typeof EVENT_TABS)[number], quiet = false) => {
-    const active = activeTab === tab.id;
-    return (
-      <button
-        key={tab.id}
-        type="button"
-        onClick={() => onSelect(tab.id)}
-        className={cn(
-          "relative flex h-11 items-center gap-2 px-3.5 text-sm transition-colors cursor-pointer",
-          active
-            ? "font-bold text-ink"
-            : cn("text-muted-ink hover:text-ink", quiet ? "font-normal" : "font-medium")
-        )}
-      >
-        <span>{t(`tabs.${tab.id}`)}</span>
-        {tab.id === "registrations" && registrationCount > 0 && (
-          <span
-            className={cn(
-              "rounded-full px-2 py-px font-display text-xs font-semibold tabular-nums",
-              active ? "bg-brand-soft text-brand-strong" : "bg-field text-muted-ink"
-            )}
-          >
-            {registrationCount}
-          </span>
-        )}
-        {active && (
-          <span className="absolute inset-x-0 bottom-0 h-[3px] bg-brand" aria-hidden />
-        )}
-      </button>
-    );
-  };
-
-  const mobileItem = ({
-    key,
-    icon: Icon,
-    label,
-    active,
-    onClick,
-  }: {
-    key: string;
-    icon: LucideIcon;
-    label: string;
-    active: boolean;
-    onClick: () => void;
-  }) => (
-    <button
-      key={key}
-      type="button"
-      onClick={onClick}
-      className={cn(
-        "flex min-h-[52px] flex-1 flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer",
-        active ? "text-ink" : "text-muted-ink"
-      )}
-    >
-      <span
-        className={cn(
-          "flex h-[26px] w-13 items-center justify-center rounded-full",
-          active && "bg-brand-soft text-brand-strong"
-        )}
-      >
-        <Icon className="size-5" strokeWidth={active ? 2.2 : 1.8} />
-      </span>
-      <span className={cn("text-xs leading-tight", active && "font-bold")}>{label}</span>
-    </button>
-  );
 
   return (
     <>
-      {/* 桌機/平板：上方分頁 */}
       <div className="hidden items-center border-b border-hairline sm:flex">
-        {dailyTabs.map((tab) => desktopTab(tab))}
-        {settingsTabs.length > 0 && (
-          <>
-            <span className="flex-1" />
-            <span className="px-1.5 text-xs text-gray-400">{t("tabBar.settings")}</span>
-            {settingsTabs.map((tab) => desktopTab(tab, true))}
-          </>
-        )}
+        {tabs.map((tab, i) => {
+          const active = activeTab === tab.id;
+          const Icon = ICONS[tab.id];
+          return (
+            <Fragment key={tab.id}>
+              {i > 0 && tab.id === SETTINGS_TAB_IDS[0] && (
+                <span className="mx-2 h-5 w-px shrink-0 bg-card-border" aria-hidden />
+              )}
+              <button
+                type="button"
+                onClick={() => onSelect(tab.id)}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "relative flex h-12 cursor-pointer items-center gap-2 px-2.5 text-[15px] font-semibold whitespace-nowrap transition-colors lg:px-3.5",
+                  active ? "text-ink" : "text-muted-ink hover:text-ink"
+                )}
+              >
+                <Icon className="hidden size-[18px] shrink-0 md:block" aria-hidden />
+                <span>{t(`tabs.${tab.id}`)}</span>
+                {tab.id === "registrations" && registrationCount > 0 && (
+                  <span className="rounded-full bg-field px-2 py-px font-display text-xs font-semibold text-ink tabular-nums">
+                    {registrationCount}
+                  </span>
+                )}
+                {active && <span className="absolute inset-x-0 bottom-0 h-[3px] bg-brand" aria-hidden />}
+              </button>
+            </Fragment>
+          );
+        })}
       </div>
 
-      {/* 手機：設定類的兩個分頁收在同一個底部項目裡，進去後用這排切換 */}
-      {inSettings && settingsTabs.length > 1 && (
-        <div className="flex gap-1 rounded-xl bg-field p-1 sm:hidden">
-          {settingsTabs.map((tab) => (
+      <nav
+        className="fixed inset-x-0 bottom-0 z-40 flex border-t border-hairline bg-white/95 px-1 pt-1 backdrop-blur pb-[max(0.375rem,env(safe-area-inset-bottom))] sm:hidden"
+        aria-label={t("tabBar.navLabel")}
+      >
+        {tabs.map((tab) => {
+          const active = activeTab === tab.id;
+          const Icon = ICONS[tab.id];
+          return (
             <button
               key={tab.id}
               type="button"
               onClick={() => onSelect(tab.id)}
+              aria-current={active ? "page" : undefined}
               className={cn(
-                "h-9 flex-1 rounded-lg text-sm transition-colors cursor-pointer",
-                activeTab === tab.id
-                  ? "bg-white font-bold text-ink shadow-xs"
-                  : "font-medium text-muted-ink"
+                "flex min-h-[52px] min-w-0 flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 transition-colors",
+                active ? "text-ink" : "text-muted-ink"
               )}
             >
-              {t(`tabs.${tab.id}`)}
+              <span
+                className={cn(
+                  "flex h-[26px] w-13 items-center justify-center rounded-full",
+                  active && "bg-brand-soft text-brand-strong"
+                )}
+              >
+                <Icon className="size-5" strokeWidth={active ? 2.2 : 1.8} aria-hidden />
+              </span>
+              <span className={cn("text-xs leading-tight", active && "font-bold")}>{t(`tabs.${tab.id}`)}</span>
             </button>
-          ))}
-        </div>
-      )}
-
-      {/* 手機：固定底部導覽列 */}
-      <nav
-        className="fixed inset-x-0 bottom-0 z-40 flex border-t border-hairline bg-white/95 px-2 pt-1 backdrop-blur pb-[max(0.375rem,env(safe-area-inset-bottom))] sm:hidden"
-        aria-label={t("tabBar.navLabel")}
-      >
-        {dailyTabs.map((tab) =>
-          mobileItem({
-            key: tab.id,
-            icon: DAILY_ICONS[tab.id] ?? List,
-            label: t(`tabs.${tab.id}`),
-            active: activeTab === tab.id,
-            onClick: () => onSelect(tab.id),
-          })
-        )}
-        {settingsTabs.length > 0 &&
-          mobileItem({
-            key: "settings",
-            icon: SlidersHorizontal,
-            label: t("tabBar.settings"),
-            active: inSettings,
-            onClick: () => onSelect(inSettings ? activeTab : settingsTabs[0].id),
-          })}
+          );
+        })}
       </nav>
     </>
   );

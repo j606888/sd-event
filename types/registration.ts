@@ -124,6 +124,8 @@ export type Registration = {
   attendees: RegistrationListAttendee[];
   /** 報名項目摘要（例：「Full Pass × 2、Party」），不含金額 */
   itemSummary: string;
+  /** 同樣的報名項目，一項一個（名單表格一行一項） */
+  itemLabels: string[];
   hidden?: boolean;
   createdAt: string;
 };

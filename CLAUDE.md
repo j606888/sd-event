@@ -33,8 +33,15 @@ What it does well, and why each piece exists:
 - **報名狀況 toolbar** — one row of tabs (`RegistrationViewTabs`: payment status plus 邀請, since guests never pay),
   one filter button (online/offline lives in that drawer) and one 新增 menu (`AddEntryMenu`: walk-in, offline, guest).
   Don't add a second row of filters or another add button here. The numbers above it (`EventNumbersStrip`) are not clickable.
-- **Ticket settings are read-first** — existing tickets open in `TicketSummary`; the full editor sits behind
-  進階設定.
+- **Registration list layout** — a table with fixed column widths when the list is wide (`registration-table.ts`, container
+  queries, so it also adapts when the detail panel is open) and cards on phones. Text wraps; never truncate it with "…".
+- **Five equal tabs, view first** — 票券 and 活動資訊 sit in the same row as the daily tabs. Both open as a read-only view;
+  編輯 opens a full-screen `EditScreen` whose only exits are 儲存 and 取消. Nothing is written before 儲存.
+- **Tickets save as one unit** — `TicketsView` shows what is on sale; `TicketsEditor` edits a local draft
+  (`hooks/use-ticket-drafts.ts`, `lib/ticket-draft.ts`), and 儲存 sends the whole draft to `PUT /api/events/[eventId]/tickets`
+  (`lib/ticket-save.ts` validates, `lib/ticket-save-sync.ts` writes in one transaction). A `revision` hash rejects the save
+  with 409 if someone else changed the tickets meanwhile; sold tickets can't be deleted, only taken off sale. The only
+  exception is the ticket wizard, which applies immediately.
 - **QR check-in** — the standout feature at the door. Attendees show a QR voucher; staff scan it at
   `/events/[eventId]/scan` and mark each attendee checked in, replacing the printed paper list.
 - **Registration numbers** — every registration has a per-event number (#1, #2…), assigned by a Postgres trigger

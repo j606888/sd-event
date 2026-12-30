@@ -21,10 +21,7 @@ export type EventTabId = (typeof EVENT_TABS)[number]["id"];
 
 const TAB_IDS: readonly string[] = EVENT_TABS.map((t) => t.id);
 
-/** 編輯活動時屬於表單（useEventForm）範圍的分頁 */
-export const FORM_TAB_IDS: readonly EventTabId[] = ["basic", "tickets"];
-
-/** 設定類分頁：在分頁列上與日常分頁分開一組 */
+/** 活動本身的內容：在分頁列上用一條細線和每天在用的分頁隔開 */
 export const SETTINGS_TAB_IDS: readonly EventTabId[] = ["tickets", "basic"];
 
 /** 驗票人員只需要驗票入場與報名名單，其餘分頁不開放。 */

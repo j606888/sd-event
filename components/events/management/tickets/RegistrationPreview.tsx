@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { Eye } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { GroupTicketPicker } from "@/components/events/registration/GroupTicketPicker";
 import { computeItemsTotal, requiredAttendeeCount } from "@/lib/seat-count";
@@ -13,21 +12,26 @@ import {
   resolveActiveTier,
   resolveItemSaleStatus,
 } from "@/lib/pricing";
-import type {
-  ItemTierPriceDraft,
-  UseEventFormReturn,
-} from "@/hooks/use-event-form";
+import type { Location } from "@/hooks/use-event-form";
+import type { TicketDrafts } from "@/lib/ticket-draft";
 import type { EventPurchaseItem, EventPurchaseItemGroup } from "@/types/event";
 
 /**
- * 報名頁即時預覽：把表單草稿映射成公開報名頁的資料形狀，
- * 直接用真正的 GroupTicketPicker 渲染，讓管理者邊設定邊看到報名者眼中的畫面
+ * 報名者看到的選票畫面：把票券設定映射成公開報名頁的資料形狀，
+ * 直接用真正的 GroupTicketPicker 渲染，讓管理者看到報名者眼中的畫面
  * （單選/複選、必選星號、互斥鎖定變灰、時段價格切換都可實際點按）。
  * 純 client 端試算，不打任何 API。
  */
-export function RegistrationPreview({ form }: { form: UseEventFormReturn }) {
-  const { purchaseItems, priceTiers, groups, groupExclusions, allowMultiple, autoCalcAmount } =
-    form;
+export function RegistrationPreview({
+  tickets,
+  locations,
+  allowMultiple,
+}: {
+  tickets: TicketDrafts;
+  locations: Location[];
+  allowMultiple: boolean;
+}) {
+  const { purchaseItems, priceTiers, groups, groupExclusions, autoCalcAmount } = tickets;
   const t = useTranslations("tickets");
 
   // ---- 時段模擬 ----
@@ -44,7 +48,7 @@ export function RegistrationPreview({ form }: { form: UseEventFormReturn }) {
   const activeTierName = tierIndex >= 0 ? priceTiers[tierIndex]?.name ?? null : null;
 
   // ---- 草稿 → 公開資料形狀（以陣列 index 當合成 id）----
-  const tierIndexOfPrice = (p: ItemTierPriceDraft) =>
+  const tierIndexOfPrice = (p: { tierId?: number; tierDraftIndex?: number }) =>
     p.tierDraftIndex ??
     priceTiers.findIndex((t) => t.id != null && t.id === p.tierId);
 
@@ -54,7 +58,7 @@ export function RegistrationPreview({ form }: { form: UseEventFormReturn }) {
       .filter((p) => p.tierId >= 0);
   const priceAtTier = (itemIndex: number, tierIdx: number) =>
     getItemUnitPrice(
-      purchaseItems[itemIndex].amount,
+      purchaseItems[itemIndex].amount ?? 0,
       pricesOf(itemIndex),
       tierIdx >= 0 ? tierIdx : null
     );
@@ -108,7 +112,7 @@ export function RegistrationPreview({ form }: { form: UseEventFormReturn }) {
       // 預覽只需要場地名稱；地址／地圖連結在公開頁才有
       location: (() => {
         const id = purchaseItems[itemIndex].locationId;
-        const loc = id != null ? form.locations.find((l) => l.id === id) : undefined;
+        const loc = id != null ? locations.find((l) => l.id === id) : undefined;
         return loc ? { id: loc.id, name: loc.name, address: null, googleMapUrl: null } : null;
       })(),
       saleStatus: sale.status,
@@ -142,12 +146,9 @@ export function RegistrationPreview({ form }: { form: UseEventFormReturn }) {
               count: c.count,
               title: c.title,
               amount: getItemUnitPrice(
-                c.amount,
+                c.amount ?? 0,
                 c.prices
-                  .map((p) => ({
-                    tierId: priceTiers.findIndex((tier) => tier.id === p.tierId),
-                    amount: p.amount,
-                  }))
+                  .map((p) => ({ tierId: tierIndexOfPrice(p), amount: p.amount }))
                   .filter((p) => p.tierId >= 0),
                 tierIndex >= 0 ? tierIndex : null
               ),
@@ -193,17 +194,7 @@ export function RegistrationPreview({ form }: { form: UseEventFormReturn }) {
   const hasAnythingToShow = visibleIndexes.length > 0 || groups.length > 0;
 
   return (
-    <div className="flex flex-col gap-3 surface-card p-4">
-      <div>
-        <p className="flex items-center gap-1.5 text-sm font-semibold text-gray-900">
-          <Eye className="size-4 text-brand-strong" />
-          <span>{t("preview.title")}</span>
-        </p>
-        <p className="mt-0.5 text-xs text-gray-500">
-          {t("preview.description")}
-        </p>
-      </div>
-
+    <div className="flex flex-col gap-3">
       {priceTiers.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-xs text-gray-500">{t("preview.tierLabel")}</span>
@@ -228,7 +219,7 @@ export function RegistrationPreview({ form }: { form: UseEventFormReturn }) {
       )}
 
       {hasAnythingToShow ? (
-        <div className="space-y-5 rounded-lg border border-gray-100 bg-gray-50/60 p-3">
+        <div className="space-y-5">
           <GroupTicketPicker
             groups={publicGroups}
             purchaseItems={publicFlatItems}

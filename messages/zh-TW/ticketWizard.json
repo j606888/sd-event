@@ -2,9 +2,7 @@
   "start": {
     "title": "用一問一答建立票券",
     "description": "回答幾個問題，Full Pass、Day Pass、單堂課、Party、早鳥價都幫你設好，不用自己搞懂區塊和互斥規則。",
-    "button": "開始設定",
-    "outOfSync": "票券在進階模式改過了，下面以進階設定為準。想回到售票精靈管理，可以重新跑一次（會覆蓋目前的設定）。",
-    "rerun": "重新跑一次精靈"
+    "button": "開始設定"
   },
   "header": {
     "title": "售票精靈",
@@ -181,7 +179,7 @@
   },
   "review": {
     "title": "確認你的售票方案",
-    "description": "確認後會一次建好所有票券。之後在「票券設定」可以回到任何一步修改。",
+    "description": "確認後會一次建好所有票券。之後在「票券」可以回到任何一步修改。",
     "pathsTitle": "報名者怎麼買",
     "or": "或",
     "buyFull": "買 Full Pass",
@@ -246,37 +244,6 @@
     "groupEntry": "入場票",
     "singleClass": "課程票"
   },
-  "overview": {
-    "rerun": "從頭跑一次精靈",
-    "advanced": "進階模式",
-    "advancedBar": "你在進階模式。在這裡改的話，售票方案會改成以進階設定為準。",
-    "backToPlan": "回到售票方案",
-    "title": "售票方案",
-    "nowTier": "現在是 {tier}",
-    "nowTierUntil": "現在是 {tier} · {date} 換價",
-    "createHint": "建立活動後就會照這個方案開賣。",
-    "sold": "已售",
-    "bundleSold": "{count} 組",
-    "hiddenItems": "另有 {count} 張已停售的票，保留報名紀錄，在進階模式看得到。",
-    "builtTitle": "精靈幫你建了這些設定",
-    "builtHint": "進階模式裡看到的就是這些，平常不用動。",
-    "builtTiers": "票價時段",
-    "builtTiersValue": "{count} 段",
-    "builtGroup": "區塊「{title}」",
-    "builtGroupValue": "{mode} · {required} · {count} 張",
-    "single": "擇一",
-    "multiple": "可複選",
-    "required": "必選",
-    "optional": "選填",
-    "builtExclusions": "互斥",
-    "builtCoupon": "折扣碼",
-    "helpTitle": "有賣法不在這裡？",
-    "helpBody": "說說你想怎麼賣，",
-    "helpLink": "IG 私訊 @damn.dingding",
-    "growTitle": "之後要加課或加 Party？",
-    "growBody": "改成多堂課之後，原本這張票會留著當其中一堂課，已經報名的人不受影響。",
-    "growButton": "改賣法"
-  },
   "rail": {
     "tickets": "{count} 種票",
     "tiers": "{count} 段，自動換價",
@@ -292,7 +259,7 @@
     "oneDescription": "只賣一種票，不用設定 Full Pass、Day Pass",
     "many": "不只，有多堂課或有 Party",
     "manyDescription": "接著設定 Full Pass、單堂課和 Party",
-    "later": "之後才決定加課或加 Party 也沒關係，到「票券設定」就能改。"
+    "later": "之後才決定加課或加 Party 也沒關係，到「票券」就能改。"
   },
   "price": {
     "title": "這堂課賣多少？",
@@ -301,5 +268,14 @@
     "until": "賣到哪一天",
     "noEnd": "不截止",
     "tiered": "票價分階段調漲"
+  },
+  "overview": {
+    "title": "售票方案",
+    "sold": "已售",
+    "bundleSold": "{count} 組",
+    "single": "擇一",
+    "multiple": "可複選",
+    "required": "必選",
+    "optional": "選填"
   }
 }
